@@ -1,0 +1,275 @@
+{
+  "experiment": "J_final",
+  "results": [
+    {
+      "variant": "baseline_v2.1.0",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02,
+        "disable_cooldowns": false,
+        "disable_consumed": false,
+        "disable_loss_pause": false
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.59,
+        "pnl": 1888.7,
+        "dd": -12.2,
+        "sharpe": 0.44,
+        "calmar": 154.89
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 3.99,
+        "pnl": 979.3,
+        "dd": -13.4,
+        "sharpe": 0.468,
+        "calmar": 73.25
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "B_L0.55_S0.50_cap2.0",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 2.0,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02,
+        "disable_cooldowns": false,
+        "disable_consumed": false,
+        "disable_loss_pause": false
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.82,
+        "pnl": 2083.6,
+        "dd": -12.9,
+        "sharpe": 0.448,
+        "calmar": 161.25
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 4.21,
+        "pnl": 1059.5,
+        "dd": -13.8,
+        "sharpe": 0.474,
+        "calmar": 76.75
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.5,
+        "pnl": 1024.0,
+        "dd": -12.9,
+        "sharpe": 0.442,
+        "calmar": 79.25
+      }
+    },
+    {
+      "variant": "web_L0.56_S0.50_cap2.0",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.56,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 2.0,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02,
+        "disable_cooldowns": false,
+        "disable_consumed": false,
+        "disable_loss_pause": false
+      },
+      "combined": {
+        "n": 1299,
+        "wr": 66.4,
+        "pf": 3.88,
+        "pnl": 2083.5,
+        "dd": -12.9,
+        "sharpe": 0.454,
+        "calmar": 161.24
+      },
+      "long": {
+        "n": 514,
+        "wr": 67.1,
+        "pf": 4.37,
+        "pnl": 1059.5,
+        "dd": -13.6,
+        "sharpe": 0.487,
+        "calmar": 78.15
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.5,
+        "pnl": 1024.0,
+        "dd": -12.9,
+        "sharpe": 0.442,
+        "calmar": 79.25
+      }
+    },
+    {
+      "variant": "web_L0.60_S0.50_cap2.0",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.6,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 2.0,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02,
+        "disable_cooldowns": false,
+        "disable_consumed": false,
+        "disable_loss_pause": false
+      },
+      "combined": {
+        "n": 1263,
+        "wr": 67.9,
+        "pf": 4.09,
+        "pnl": 2055.8,
+        "dd": -12.9,
+        "sharpe": 0.475,
+        "calmar": 159.09
+      },
+      "long": {
+        "n": 478,
+        "wr": 71.3,
+        "pf": 5.02,
+        "pnl": 1031.7,
+        "dd": -9.0,
+        "sharpe": 0.535,
+        "calmar": 115.03
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.5,
+        "pnl": 1024.0,
+        "dd": -12.9,
+        "sharpe": 0.442,
+        "calmar": 79.25
+      }
+    },
+    {
+      "variant": "mine_L0.62_S0.62_cap2.0",
+      "runtime_sec": 0.7,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.62,
+        "short_threshold_override": 0.62,
+        "ml_max_risk_mult": 2.0,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02,
+        "disable_cooldowns": false,
+        "disable_consumed": false,
+        "disable_loss_pause": false
+      },
+      "combined": {
+        "n": 1011,
+        "wr": 73.7,
+        "pf": 5.57,
+        "pnl": 1982.5,
+        "dd": -9.2,
+        "sharpe": 0.586,
+        "calmar": 214.49
+      },
+      "long": {
+        "n": 459,
+        "wr": 71.5,
+        "pf": 5.38,
+        "pnl": 1020.5,
+        "dd": -8.7,
+        "sharpe": 0.555,
+        "calmar": 117.58
+      },
+      "short": {
+        "n": 552,
+        "wr": 75.5,
+        "pf": 5.79,
+        "pnl": 962.0,
+        "dd": -9.2,
+        "sharpe": 0.655,
+        "calmar": 104.08
+      }
+    }
+  ]
+}

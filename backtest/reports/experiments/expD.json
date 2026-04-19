@@ -1,0 +1,185 @@
+{
+  "experiment": "D_vol_scale",
+  "results": [
+    {
+      "variant": "baseline_tiered",
+      "runtime_sec": 0.9,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.59,
+        "pnl": 1888.7,
+        "dd": -12.2
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 3.99,
+        "pnl": 979.3,
+        "dd": -13.4
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2
+      }
+    },
+    {
+      "variant": "cont_base2_clamp1-3",
+      "runtime_sec": 0.9,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "continuous",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.51,
+        "pnl": 1709.4,
+        "dd": -10.0
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 3.9,
+        "pnl": 868.1,
+        "dd": -12.5
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.2,
+        "pnl": 841.2,
+        "dd": -10.0
+      }
+    },
+    {
+      "variant": "cont_base2.5_clamp1-3.5",
+      "runtime_sec": 0.9,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "continuous",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.035,
+        "vol_scale_base_risk": 0.025
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.51,
+        "pnl": 2136.7,
+        "dd": -12.6
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 3.9,
+        "pnl": 1085.2,
+        "dd": -15.6
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.2,
+        "pnl": 1051.6,
+        "dd": -12.6
+      }
+    },
+    {
+      "variant": "cont_base2_clamp0.5-4",
+      "runtime_sec": 0.9,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "continuous",
+        "vol_scale_min_risk": 0.005,
+        "vol_scale_max_risk": 0.04,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.51,
+        "pnl": 1709.4,
+        "dd": -10.0
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 3.9,
+        "pnl": 868.1,
+        "dd": -12.5
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.2,
+        "pnl": 841.2,
+        "dd": -10.0
+      }
+    }
+  ]
+}

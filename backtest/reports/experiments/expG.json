@@ -1,0 +1,464 @@
+{
+  "experiment": "G_long_deep",
+  "results": [
+    {
+      "variant": "L0.55_baseline",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": null,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1307,
+        "wr": 66.2,
+        "pf": 3.59,
+        "pnl": 1888.7,
+        "dd": -12.2,
+        "sharpe": 0.44,
+        "calmar": 154.89
+      },
+      "long": {
+        "n": 522,
+        "wr": 66.7,
+        "pf": 3.99,
+        "pnl": 979.3,
+        "dd": -13.4,
+        "sharpe": 0.468,
+        "calmar": 73.25
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.57",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.57,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1289,
+        "wr": 66.6,
+        "pf": 3.71,
+        "pnl": 1897.9,
+        "dd": -12.2,
+        "sharpe": 0.452,
+        "calmar": 155.64
+      },
+      "long": {
+        "n": 504,
+        "wr": 67.9,
+        "pf": 4.31,
+        "pnl": 988.5,
+        "dd": -10.0,
+        "sharpe": 0.494,
+        "calmar": 99.19
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.58",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.58,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1284,
+        "wr": 67.1,
+        "pf": 3.74,
+        "pnl": 1899.7,
+        "dd": -12.2,
+        "sharpe": 0.456,
+        "calmar": 155.79
+      },
+      "long": {
+        "n": 499,
+        "wr": 69.1,
+        "pf": 4.4,
+        "pnl": 990.3,
+        "dd": -9.9,
+        "sharpe": 0.503,
+        "calmar": 99.99
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.60",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.6,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1263,
+        "wr": 67.9,
+        "pf": 3.9,
+        "pnl": 1909.7,
+        "dd": -12.2,
+        "sharpe": 0.469,
+        "calmar": 156.61
+      },
+      "long": {
+        "n": 478,
+        "wr": 71.3,
+        "pf": 4.91,
+        "pnl": 1000.3,
+        "dd": -9.0,
+        "sharpe": 0.534,
+        "calmar": 111.52
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.62",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.62,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1244,
+        "wr": 67.9,
+        "pf": 4.01,
+        "pnl": 1912.4,
+        "dd": -12.2,
+        "sharpe": 0.476,
+        "calmar": 156.83
+      },
+      "long": {
+        "n": 459,
+        "wr": 71.5,
+        "pf": 5.31,
+        "pnl": 1003.0,
+        "dd": -8.7,
+        "sharpe": 0.555,
+        "calmar": 115.56
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.64",
+      "runtime_sec": 0.5,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.64,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1225,
+        "wr": 68.7,
+        "pf": 4.1,
+        "pnl": 1896.1,
+        "dd": -12.2,
+        "sharpe": 0.485,
+        "calmar": 155.49
+      },
+      "long": {
+        "n": 440,
+        "wr": 73.6,
+        "pf": 5.71,
+        "pnl": 986.6,
+        "dd": -9.5,
+        "sharpe": 0.578,
+        "calmar": 104.04
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.66",
+      "runtime_sec": 0.6,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.66,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1208,
+        "wr": 68.5,
+        "pf": 4.08,
+        "pnl": 1888.5,
+        "dd": -12.2,
+        "sharpe": 0.485,
+        "calmar": 154.87
+      },
+      "long": {
+        "n": 423,
+        "wr": 73.3,
+        "pf": 5.65,
+        "pnl": 979.1,
+        "dd": -8.8,
+        "sharpe": 0.584,
+        "calmar": 111.08
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.68",
+      "runtime_sec": 0.6,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.68,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1196,
+        "wr": 68.4,
+        "pf": 4.03,
+        "pnl": 1830.8,
+        "dd": -12.2,
+        "sharpe": 0.483,
+        "calmar": 150.14
+      },
+      "long": {
+        "n": 411,
+        "wr": 73.2,
+        "pf": 5.56,
+        "pnl": 921.4,
+        "dd": -8.6,
+        "sharpe": 0.579,
+        "calmar": 107.71
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    },
+    {
+      "variant": "L0.70",
+      "runtime_sec": 0.6,
+      "config": {
+        "capital": 10000.0,
+        "fee_rt": 0.0012,
+        "slippage_bps": 0.0,
+        "compound": false,
+        "long_threshold_override": 0.7,
+        "short_threshold_override": null,
+        "ml_max_risk_mult": 1.5,
+        "long_sl_atr_mult": 2.0,
+        "long_tp_atr_mult": 8.0,
+        "short_use_atr": false,
+        "short_sl_pct": 0.03,
+        "short_tp_pct": 0.06,
+        "short_sl_atr_mult": 2.0,
+        "short_tp_atr_mult": 4.0,
+        "vol_scale_mode": "tiered",
+        "vol_scale_min_risk": 0.01,
+        "vol_scale_max_risk": 0.03,
+        "vol_scale_base_risk": 0.02
+      },
+      "combined": {
+        "n": 1166,
+        "wr": 69.0,
+        "pf": 4.19,
+        "pnl": 1805.5,
+        "dd": -12.2,
+        "sharpe": 0.497,
+        "calmar": 148.06
+      },
+      "long": {
+        "n": 381,
+        "wr": 75.3,
+        "pf": 6.48,
+        "pnl": 896.1,
+        "dd": -8.7,
+        "sharpe": 0.625,
+        "calmar": 103.04
+      },
+      "short": {
+        "n": 785,
+        "wr": 65.9,
+        "pf": 3.26,
+        "pnl": 909.4,
+        "dd": -12.2,
+        "sharpe": 0.435,
+        "calmar": 74.58
+      }
+    }
+  ]
+}
