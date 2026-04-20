@@ -1,0 +1,39 @@
+services:
+  ml:
+    build:
+      context: ./ml
+    volumes:
+      - model-data:/output
+    env_file:
+      - .env
+
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "3001:3001"
+    volumes:
+      - model-data:/app/dist/ml
+    depends_on:
+      ml:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # All VITE_ vars from .env are injected at build time.
+        # Add new VITE_* vars to .env — no other changes needed.
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    env_file:
+      - .env
+
+volumes:
+  model-data:

@@ -40,7 +40,7 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 REPORTS_DIR = ROOT / "reports"
-OUTPUT_JSON = ROOT.parent / "backend" / "src" / "ml" / "model.json"
+OUTPUT_JSON = Path(os.environ.get("OUTPUT_DIR", str(ROOT.parent / "backend" / "src" / "ml"))) / "model.json"
 
 DATA_DIR.mkdir(exist_ok=True)
 REPORTS_DIR.mkdir(exist_ok=True)

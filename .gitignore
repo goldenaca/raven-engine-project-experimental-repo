@@ -46,3 +46,6 @@ Thumbs.db
 =2.0
 
 **/__pycache__
+
+# Claude
+*.local.json
