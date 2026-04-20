@@ -31,4 +31,5 @@ export interface Trade {
   macd_value: number | null;
   macd_signal_value: number | null;
   created_at: string;
+  expires_at?: string | null;
 }
