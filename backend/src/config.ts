@@ -11,6 +11,10 @@ function requireEnv(key: string): string {
 export const config = {
   port: parseInt(process.env.PORT || '3001', 10),
   testnet: process.env.TESTNET !== 'false',
+  // Kill-switch: only run the automated loop when PROD=true. Any other value
+  // (unset, "false", etc.) keeps the API/read-only server alive but disables
+  // every automated write to Binance / Supabase / Telegram.
+  prod: process.env.PROD === 'true',
 
   supabase: {
     url: requireEnv('SUPABASE_URL'),

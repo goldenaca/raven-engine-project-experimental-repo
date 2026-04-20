@@ -6,6 +6,7 @@ import {
   evaluateShortEntry,
 } from "./loop.helpers";
 import { logEvent } from "../db/events";
+import { config } from "../config";
 import { createChildLogger } from "../utils/logger";
 
 const log = createChildLogger("engine:loop");
@@ -13,6 +14,13 @@ const log = createChildLogger("engine:loop");
 let isRunning = false;
 
 export async function mainLoop(): Promise<void> {
+  // Hard kill-switch: guarantees no external writes unless PROD=true,
+  // independent of whether startScheduler() was called.
+  if (!config.prod) {
+    log.debug("mainLoop skipped — PROD !== 'true'");
+    return;
+  }
+
   if (isRunning) return;
   isRunning = true;
 
