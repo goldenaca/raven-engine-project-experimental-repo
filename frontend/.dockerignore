@@ -1,0 +1,5 @@
+# Ignore everything at root level
+*
+!frontend/
+!frontend/**/*
+!.env
