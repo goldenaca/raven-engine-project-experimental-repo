@@ -12,6 +12,8 @@ import SectionCard from "@/components/strategy/SectionCard";
 import DataTable from "@/components/strategy/DataTable";
 import LoopFlowDiagram from "@/components/strategy/LoopFlowDiagram";
 import EngineFlowDiagram from "@/components/strategy/EngineFlowDiagram";
+import GuardsFlowDiagram from "@/components/strategy/GuardsFlowDiagram";
+import MLFlowDiagram from "@/components/strategy/MLFlowDiagram";
 
 const NAV_ITEMS = [
   { id: "resumen", label: "Resumen" },
@@ -27,9 +29,12 @@ const NAV_ITEMS = [
 export default function StrategyPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">
-        Estrategia — v6.2 ML Meta-Labeled
+      <h1 className="mb-1 text-2xl font-bold">
+        Raven Dual-Engine Meta-Labeler
       </h1>
+      <p className="mb-6 text-sm text-muted-foreground">
+        v6.2 · modelo ML v2.1.2 · BTC/USDT Perpetual Futures
+      </p>
 
       <nav className="mb-8 flex flex-wrap gap-2">
         {NAV_ITEMS.map((item) => (
@@ -50,6 +55,50 @@ export default function StrategyPage() {
           title="Resumen"
           icon={<BookOpen className="h-5 w-5 text-blue-400" />}
         >
+          <div className="mb-4 rounded-lg border border-violet-500/30 bg-violet-500/5 p-4 text-sm">
+            <div className="mb-2 font-semibold text-violet-200">
+              ¿Qué es un "Meta-Labeler"?
+            </div>
+            <p className="mb-2 text-muted-foreground">
+              La estrategia implementa la técnica de{" "}
+              <strong>ML Meta-Labeling</strong>, descrita por{" "}
+              <strong>Marcos López de Prado</strong> en{" "}
+              <em>Advances in Financial Machine Learning</em> (2018, capítulo
+              3). La idea es separar "cuándo operar" de "cuánto arriesgar":
+              primero una regla simple genera señales candidatas, y después un
+              modelo de ML actúa como <strong>filtro secundario</strong> que
+              decide cuáles de esas señales realmente vale la pena tomar y con
+              qué tamaño de posición.
+            </p>
+            <p className="mb-2 text-muted-foreground">
+              Esto es distinto a un sistema donde el ML <em>genera</em> la
+              señal: acá el ML no decide dirección (eso lo hace el pre-filtro
+              RSI diario), solo filtra <em>calidad</em>. El beneficio: el
+              modelo se entrena sobre una pregunta concreta y binaria ("¿este
+              trade específico va a ser rentable?") que es mucho más fácil de
+              aprender que "¿el precio va a subir o bajar?".
+            </p>
+            <p className="text-muted-foreground">
+              Lo que hace único a este sistema es la combinación de tres
+              piezas sobre el meta-labeling base:
+            </p>
+            <ul className="mt-1.5 ml-5 list-disc space-y-0.5 text-muted-foreground">
+              <li>
+                <strong>Bidireccional</strong> — dos motores independientes
+                (LONG 4H + SHORT 2H) que pueden operar simultáneamente
+              </li>
+              <li>
+                <strong>Regime-conditional</strong> — RSI diario decide qué
+                motor evaluar en cada momento (bull vs bear)
+              </li>
+              <li>
+                <strong>Confidence-weighted sizing</strong> — el tamaño de la
+                posición escala con la probabilidad del ML (×0.9–2.0 sobre la
+                base de vol-scale)
+              </li>
+            </ul>
+          </div>
+
           <p className="mb-3 text-sm text-muted-foreground">
             Bot automatizado que opera Futuros BTC/USDT en Binance con dos
             motores independientes: uno busca oportunidades de{" "}
@@ -214,6 +263,28 @@ export default function StrategyPage() {
           title="Motores"
           icon={<Zap className="h-5 w-5 text-yellow-400" />}
         >
+          <h3 className="mb-2 text-sm font-semibold">
+            Guardas previas al motor
+          </h3>
+          <p className="mb-2 text-sm text-muted-foreground">
+            Antes de que el motor LONG o SHORT empiece a evaluar una entrada,
+            el loop pasa por una serie de <strong>guardas operativas</strong>.
+            Si cualquiera falla, la evaluación se salta y se registra el motivo
+            en <code className="text-[11px]">event_log</code>. Estas guardas
+            existen por fuera del motor (viven en{" "}
+            <code className="text-[11px]">loop.helpers.ts</code>) y son las
+            mismas para LONG y SHORT — solo cambia el timeframe.
+          </p>
+          <GuardsFlowDiagram />
+          <div className="mb-6 mt-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3 text-xs text-muted-foreground">
+            Si todas las guardas pasan, el loop invoca{" "}
+            <code className="text-[11px]">LongEngine.run()</code> o{" "}
+            <code className="text-[11px]">ShortEngine.run()</code>, cuyo flujo
+            interno (pre-filtro RSI diario → ML → sizing) se detalla en los
+            diagramas de abajo.
+          </div>
+
+          <h3 className="mb-3 text-sm font-semibold">Flujo interno del motor</h3>
           <div className="grid gap-6 md:grid-cols-2">
             {/* LONG */}
             <div>
@@ -298,6 +369,20 @@ export default function StrategyPage() {
             filtra los candidatos buenos de los malos. Hay un modelo separado
             para LONG y otro para SHORT.
           </p>
+
+          <h3 className="mb-2 text-sm font-semibold">
+            Arquitectura del pipeline ML
+          </h3>
+          <p className="mb-2 text-sm text-muted-foreground">
+            El modelo pasa por dos pipelines con propósitos distintos pero que
+            comparten la <strong>misma lógica de features</strong>: el pipeline
+            de entrenamiento (offline, corre una vez para producir{" "}
+            <code className="text-[11px]">model.json</code>) y el pipeline de
+            predicción (live, corre cada cierre de vela). Ambos están
+            conectados por el artefacto <code className="text-[11px]">model.json</code>,
+            que contiene los coeficientes aprendidos + el escalado de features.
+          </p>
+          <MLFlowDiagram />
 
           <h3 className="mb-2 text-sm font-semibold">
             ¿Cómo se entrenó el modelo?
