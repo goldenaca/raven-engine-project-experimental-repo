@@ -303,15 +303,14 @@ export default function StrategyPage() {
             ¿Cómo se entrenó el modelo?
           </h3>
           <p className="mb-4 text-sm text-muted-foreground">
-            Se tomaron 6 años de datos reales de BTC (52,535 velas horarias de
-            2020 a 2026). Para cada vela que cumplía las condiciones de entrada,
-            se simuló qué habría pasado: ¿el trade habría sido rentable después
-            de comisiones? Esa respuesta (sí/no) es la "etiqueta" que el modelo
-            aprende a predecir. El entrenamiento se hizo con{" "}
-            <strong>validación walk-forward</strong>: se divide la historia en 4
-            períodos cronológicos y en cada uno el modelo solo ve datos del
-            pasado para predecir el futuro — exactamente como funcionaría en
-            vivo.
+            Se tomaron 6 años de datos reales de BTC/USDT futuros (52,974 velas horarias
+            de 2020 a 2026, fetcheadas directo de Binance <code className="text-[11px]">fapi.binance.com</code>
+            {" "}sin testnet). Para cada vela que cumplía las condiciones de entrada, se
+            simuló qué habría pasado: ¿el trade habría sido rentable después de comisiones?
+            Esa respuesta (sí/no) es la "etiqueta" que el modelo aprende a predecir.
+            El entrenamiento se hizo con <strong>validación walk-forward</strong>: se
+            divide la historia en 4 períodos cronológicos y en cada uno el modelo solo ve
+            datos del pasado para predecir el futuro — exactamente como funcionaría en vivo.
           </p>
 
           <h3 className="mb-2 text-sm font-semibold">
@@ -447,37 +446,80 @@ export default function StrategyPage() {
           <h3 className="mb-2 text-sm font-semibold">
             ¿Cómo sabemos que funciona? (validación walk-forward)
           </h3>
-          <p className="mb-2 text-sm text-muted-foreground">
-            Para probar que el modelo no está "memorizando" datos, se usa un método llamado
-            {" "}<strong>walk-forward</strong>: se dividen los 6 años de datos en 4 períodos
-            en orden cronológico. En cada período, el modelo se entrena <em>solo con los datos anteriores</em>{" "}
-            y se prueba con datos que nunca vio — exactamente como funcionaría en producción.
-            Un modelo que memoriza tendría buenos números en entrenamiento pero malos en la prueba.
+          <p className="mb-3 text-sm text-muted-foreground">
+            El problema: si entrenás un modelo con <em>toda</em> la data y lo evaluás con los mismos
+            datos, obvio que acierta — está haciendo copy/paste. La solución es dividir la historia en
+            trozos ("folds") y hacer varias pruebas donde el modelo se entrena con una parte y se
+            evalúa con <strong>otra que nunca vio</strong>.
           </p>
           <p className="mb-3 text-sm text-muted-foreground">
-            <strong>AUC</strong> mide qué tan bien el modelo separa trades buenos de malos (0.5 = azar, 1.0 = perfecto).
-            {" "}<strong>WR</strong> es el porcentaje de trades tomados que terminaron en ganancia.
+            Para trading hay un detalle crítico: los trozos <strong>nunca pueden mezclarse en el tiempo</strong>.
+            Si el modelo ve datos de julio para predecir febrero está "haciendo trampa" — en producción no
+            tenés el futuro. Por eso se usa <strong>TimeSeriesSplit</strong>: cada fold entrena con
+            datos <em>anteriores</em> al período de evaluación, simulando exactamente cómo operaría el bot en vivo.
           </p>
+
+          <div className="mb-3 rounded-lg border border-white/10 bg-black/30 p-3 font-mono text-[11px] text-muted-foreground overflow-x-auto">
+            <div className="mb-1 text-[10px] uppercase tracking-wider text-white/40">
+              División temporal (6 años, 4 folds)
+            </div>
+            <pre className="leading-relaxed">{`2020 ───────────────────────────────────── 2026
+Fold 0: [TRAIN 2020-21]─[TEST 2021-22]
+Fold 1: [TRAIN 2020-22]────[TEST 22-23]
+Fold 2: [TRAIN 2020-23]───────[TEST 23-24]
+Fold 3: [TRAIN 2020-24]──────────[TEST 24-26]  ← más reciente`}</pre>
+          </div>
+
+          <p className="mb-3 text-sm text-muted-foreground">
+            Se repite el proceso 4 veces y se reportan 3 métricas por fold:
+          </p>
+          <ul className="mb-4 ml-5 list-disc space-y-1.5 text-sm text-muted-foreground">
+            <li>
+              <strong>AUC</strong> — qué tan bien el modelo <em>ordena</em> trades por probabilidad.
+              Es la métrica más "pura" porque no depende del threshold. <span className="text-xs">(0.5 = azar · 0.7 = bueno · 0.8+ = muy bueno · 1.0 = perfecto)</span>
+            </li>
+            <li>
+              <strong>WR (win rate)</strong> — porcentaje de trades <em>tomados</em> por el modelo que
+              cerraron en ganancia, usando los thresholds de producción (LONG ≥ 0.58, SHORT ≥ 0.55).
+            </li>
+            <li>
+              <strong>PF (profit factor)</strong> — suma de ganancias / suma de pérdidas. "Por cada
+              $1 perdido, cuánto gané". PF = 5 significa ganaste $5 por cada $1 de pérdida.
+            </li>
+          </ul>
+
           <DataTable
             headers={[
-              "Período",
+              "Fold (período test)",
               "LONG AUC",
               "LONG WR",
+              "LONG PF",
               "SHORT AUC",
               "SHORT WR",
+              "SHORT PF",
             ]}
             rows={[
-              ["1 (2020-2021)", "0.708", "68%", "0.773", "84%"],
-              ["2 (2021-2023)", "0.805", "75%", "0.680", "66%"],
-              ["3 (2023-2024)", "0.796", "78%", "0.814", "91%"],
-              ["4 (2024-2026)", "0.790", "79%", "0.769", "79%"],
+              ["0 (2020-2021)", "0.717", "69%", "4.02", "0.765", "78%", "5.66"],
+              ["1 (2021-2023)", "0.801", "74%", "7.27", "0.686", "66%", "4.58"],
+              ["2 (2023-2024)", "0.799", "74%", "5.32", "0.814", "91%", "27.58"],
+              ["3 (2024-2026)", "0.804", "82%", "6.77", "0.769", "78%", "7.48"],
             ]}
             highlightFirst
-            caption="Datos: 52 535 velas horarias de mercado real. LONG usa 29 features, SHORT usa los 10 más importantes. WR medido con thresholds actuales (LONG ≥ 0.58, SHORT ≥ 0.55)."
+            caption="Modelo v2.1.2 entrenado sobre 52 974 velas horarias de BTC/USDT futuros reales (fapi.binance.com). LONG usa 29 features, SHORT usa los 10 más importantes."
           />
+
           <div className="mt-2 rounded-lg border border-green-500/30 bg-green-500/5 p-3 text-xs text-muted-foreground">
-            Todos los períodos tienen AUC significativamente mayor a 0.5 (azar), lo que confirma que el
-            modelo tiene capacidad predictiva real y no está sobreajustado a datos históricos.
+            Todos los folds tienen AUC significativamente mayor a 0.5 (azar), lo que confirma capacidad
+            predictiva real. El <strong>Fold 3 (2024-2026)</strong> es el más representativo de producción —
+            testea sobre el período más reciente. LONG AUC=0.80 + WR=82% ahí es la evidencia más
+            fuerte de que el modelo sigue siendo relevante hoy.
+          </div>
+
+          <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+            <strong>Importante</strong>: los folds sirven para <em>validar</em> el proceso. El modelo que
+            corre en producción se entrena una última vez con <strong>toda</strong> la data combinada
+            (2020-2026), no con la versión "del fold 3". Los folds solo miden confianza; el modelo
+            final es más fuerte porque usa todos los datos disponibles.
           </div>
 
           <div className="mt-4 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-300 space-y-1">

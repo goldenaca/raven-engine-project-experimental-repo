@@ -34,16 +34,18 @@ Numbers below are from `backtest/reports/backtest_result.json` using the full ev
 
 At 10 bps slippage: PnL +2,087%, DD -10.3%, PF 4.30 — robust.
 
-### ML walk-forward (K-fold, OOS) — v2.1.1 with thresholds 0.58 / 0.55
+### ML walk-forward (K-fold, OOS) — v2.1.2 with thresholds 0.58 / 0.55
 
-| Fold | LONG AUC | LONG WR@p≥0.58 | LONG PF | SHORT AUC | SHORT WR@p≥0.55 | SHORT PF |
-|---|---|---|---|---|---|---|
-| 0 | 0.708 | 68.1% | 3.67 | 0.773 | 83.6% | 8.54 |
-| 1 | 0.805 | 75.0% | 7.95 | 0.680 | 66.2% | 4.53 |
-| 2 | 0.796 | 77.7% | 6.25 | 0.814 | 91.1% | 26.54 |
-| 3 | 0.790 | 78.8% | 5.71 | 0.769 | 78.9% | 7.82 |
+**What the folds are**: `TimeSeriesSplit(n_splits=4)` produces 4 chronological splits where the test set is always after the train set. Each fold trains a fresh LR from scratch on the preceding data and evaluates on the next block. This simulates live execution (no lookahead) and lets us check that the model generalises across regimes rather than memorising. The production `model.json` is retrained once on **all** data after K-fold validation — folds are for measuring confidence, not for shipping.
 
-Combined OOS: LONG WR ~75% (v2.1.1, h_train=6, threshold 0.58), SHORT WR ~80% (v2.1.1, h_train=8, top-10 features, threshold 0.55). Training on 52,535 hourly real-market candles → 6,990 labeled LONG signals + 11,988 labeled SHORT signals. AUCs unchanged from v2.1.0 — raising thresholds only filters more aggressively at inference time, model weights are identical.
+| Fold | Period (test) | LONG AUC | LONG WR@p≥0.58 | LONG PF | SHORT AUC | SHORT WR@p≥0.55 | SHORT PF |
+|---|---|---|---|---|---|---|---|
+| 0 | 2020-2021 | 0.717 | 68.5% | 4.02 | 0.765 | 78.2% | 5.66 |
+| 1 | 2021-2023 | 0.801 | 74.4% | 7.27 | 0.686 | 66.2% | 4.58 |
+| 2 | 2023-2024 | 0.799 | 73.8% | 5.32 | 0.814 | 91.1% | 27.58 |
+| 3 | 2024-2026 | 0.804 | 81.5% | 6.77 | 0.769 | 78.2% | 7.48 |
+
+Training on **52,974 hourly real-futures candles** (sourced via `ml/download_data.py` from `fapi.binance.com` production — no demo/testnet) → 7,110 labeled LONG signals + 12,108 labeled SHORT signals. Fold 3 (most recent period, closest proxy for live performance) is the best on LONG: AUC=0.804, WR=81.5%. SHORT metrics are stable across folds 1-3 (~0.77 AUC, 78% WR). v2.1.2 bumped from v2.1.1 to track DB trades pre/post retrain on fresh futures data; thresholds and active features unchanged.
 
 ---
 

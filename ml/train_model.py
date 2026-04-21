@@ -739,11 +739,11 @@ def train_engine(
 
 
 def export_model(long_cfg: dict[str, Any], short_cfg: dict[str, Any], n_candles_1h: int) -> None:
-    # v2.1.0: v2.0.0 + realized_vol scale fix (percent-scale, matches reference
-    # notebook). Functional behavior identical to v2.0.0; this bump allows
-    # filtering DB trades by model version for before/after comparison.
+    # v2.1.2: retrained on fresh real-futures data from fapi.binance.com
+    # (btc_1h_6years.csv sourced via download_data.py, 2020-04-04 → 2026-04-21).
+    # Same thresholds + active features as 2.1.1, coefficients refined.
     model = {
-        "version": "2.1.1",
+        "version": "2.1.2",
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "training_candles": n_candles_1h,
         "engines": {"long": long_cfg, "short": short_cfg},
