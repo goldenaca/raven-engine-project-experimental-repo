@@ -832,17 +832,17 @@ Fold 3: [TRAIN 2020-24] ░purge░ [TEST 24-26]  ← más reciente
           icon={<BarChart3 className="h-5 w-5 text-green-400" />}
         >
           <h3 className="mb-2 text-sm font-semibold">
-            Backtest v6.2 — config actual (6 años, 2020-2026, 0.12% fees, cap fijo $10k)
+            Backtest v6.3 — modelo v2.2.0 (6 años, 2020-2026, 0.12% fees, compounding $10k)
           </h3>
           <DataTable
             headers={["Motor", "Trades", "WR", "PF", "PnL", "Max DD"]}
             rows={[
-              ["LONG (4H)", "~730", "72%", "5.25", "+1 335%", "-9.4%"],
-              ["SHORT (2H)", "~860", "66%", "4.30", "+945%", "-9.4%"],
-              ["Combinado", "1 592", "69.7%", "4.79", "+2 238%", "-9.4%"],
+              ["LONG (4H)", "707", "75.7%", "6.94", "+1 352%", "-7.6%"],
+              ["SHORT (2H)", "857", "67.4%", "3.93", "+933%", "-9.2%"],
+              ["Combinado", "1 564", "71.2%", "5.19", "+2 286%", "-9.2%"],
             ]}
             highlightFirst
-            caption="Con 10 bps de slippage: PnL +2 087%, DD -10.3%, PF 4.30 — robusto. Sharpe 0.487, Calmar 238."
+            caption="Con 5 bps de slippage: PnL +2 212%, DD -9.6%, PF 4.92. Con 10 bps slippage + 20 bps fees (pesimista): PnL +2 020%, DD -10.7% — el edge sobrevive costos reales."
           />
 
           <h3 className="mb-2 mt-6 text-sm font-semibold">
@@ -851,30 +851,31 @@ Fold 3: [TRAIN 2020-24] ░purge░ [TEST 24-26]  ← más reciente
           <DataTable
             headers={["Versión", "Cambio principal", "PnL", "PF", "DD"]}
             rows={[
-              ["v2.1.0 (viejo)", "baseline ML cap 1.5×, hold 12 velas", "+1 889%", "3.59", "-12.2%"],
+              ["v2.1.0", "baseline ML cap 1.5×, hold 12 velas", "+1 889%", "3.59", "-12.2%"],
               ["v6.1", "+ cap 2.0 + max hold 6/8 velas", "+2 253%", "3.97", "-10.3%"],
-              ["v6.2 (actual)", "+ thresholds L0.58/S0.55", "+2 238%", "4.79", "-9.4%"],
+              ["v6.2 (v2.1.2)", "+ thresholds L0.58/S0.55 + retrain futures data", "+2 234%", "4.74", "-9.3%"],
+              ["v6.3 (v2.2.0 actual)", "+ PurgedKFold + uniqueness weights + L1 + CUSUM", "+2 286%", "5.19", "-9.2%"],
             ]}
             highlightFirst
-            caption="Cada versión mejoró drawdown y PF con impacto menor al 1% en PnL absoluto."
+            caption="v2.2.0 bate baseline v2.1.2 en 4 de 5 métricas (WR, PF, PnL, DD) manteniendo n_trades. Out-of-time último año: DD mejora 2.3pp (-5.8% vs -8.1%)."
           />
 
           <h3 className="mb-2 mt-6 text-sm font-semibold">
-            PnL por año — backtest v6.2 (combinado LONG+SHORT)
+            PnL por año — backtest v6.3 / v2.2.0 (combinado LONG+SHORT)
           </h3>
           <DataTable
             headers={["Año", "LONG", "SHORT", "Combinado", "Trades"]}
             rows={[
-              ["2020", "+222.7%", "+56.9%", "+279.6%", "212"],
-              ["2021", "+207.5%", "+212.4%", "+419.9%", "323"],
-              ["2022", "+133.1%", "+290.4%", "+423.5%", "347"],
-              ["2023", "+176.2%", "+65.4%", "+241.7%", "267"],
-              ["2024", "+193.0%", "+132.8%", "+325.7%", "280"],
-              ["2025", "+101.3%", "+130.7%", "+232.1%", "291"],
-              ["2026 (Q1)", "+16.9%", "+66.8%", "+83.7%", "66"],
+              ["2020", "+256.5%", "+62.0%", "+318.5%", "197"],
+              ["2021", "+264.7%", "+247.3%", "+512.0%", "292"],
+              ["2022", "+142.9%", "+252.7%", "+395.6%", "297"],
+              ["2023", "+200.4%", "+67.9%", "+268.4%", "224"],
+              ["2024", "+194.5%", "+142.2%", "+336.8%", "235"],
+              ["2025", "+122.7%", "+142.8%", "+265.6%", "244"],
+              ["2026 (Q1)", "+36.6%", "+73.3%", "+110.0%", "75"],
             ]}
             highlightFirst
-            caption="Hedging natural: 2022 (bear) el SHORT carga el peso; 2025-26 (bull oscilante) ambos contribuyen. Ningún año combinado negativo."
+            caption="Hedging natural confirmado: 2022 (bear) el SHORT carga el peso (+252%); bull runs ambos contribuyen. Ningún año combinado negativo. Rolling 12m windows: v2.2.0 gana en 26/31 (84%) vs v2.1.2."
           />
         </SectionCard>
 

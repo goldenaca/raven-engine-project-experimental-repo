@@ -17,38 +17,49 @@ Two concepts live side-by-side:
 
 ---
 
-## Pipeline (both scripts share this shape)
+## Pipeline — v2.2.0 defaults (both scripts share this shape)
 
 ```
-1. Load 52,535 × 1H candles
-     · prefer ml/data/btc_1h_6years.csv (real market)
+1. Load 52,974 × 1H candles
+     · prefer ml/data/btc_1h_6years.csv (real futures market)
      · fallback to Binance fetch (honours TESTNET — gives demo prices, avoid)
 
 2. Build 2H / 4H / 1D aggregates (OHLCV grouped by UTC block)
 
 3. Compute indicators via `ta` library
      · EMA 21/50/100, ATR 14, RSI 14/7, MACD(12,26,9), BB(20,2),
-       ADX(14), Stochastic(14,3), ROC 5/10, volume SMA(20)
+       ADX(14), Stochastic(14,3) — uses raw %K from .stoch(),
+       ROC 5/10, volume SMA(20)
      · Daily: RSI, ADX, BBW (as %), ATR%, trend-vs-EMA21
 
 4. Build 29-feature matrix per bar
      · See FEATURE_NAMES in train_model.py / features.ts / model.json
      · This order is LOAD-BEARING — all three must match exactly
+     · Parity verified bar-by-bar via backend/tests/python-parity.test.ts
 
-5. Label each candidate signal
-     · LONG: d_rsi > 50 → simulate trade (SL = entry − 2×ATR, TP = +8×ATR, 12-bar hold, SL-first)
-     · SHORT: d_rsi < 50 → simulate (SL = +3%, TP = −6%, 12-bar, SL-first)
+5. CUSUM event filter (--cusum-h 0.005, default)
+     · Only bars where |cumulative log-return since last event| > 0.5%
+       are eligible → ~50% fewer, more informative samples (AFML Ch. 2)
+
+6. Label each eligible bar
+     · LONG:  d_rsi > 50 → simulate (SL = entry−2×ATR, TP = +8×ATR, 6-bar, SL-first)
+     · SHORT: d_rsi < 50 → simulate (SL = +3%, TP = −6%, 8-bar, SL-first)
      · Label = 1 if net-of-0.12%-RT PnL > 0, else 0
      · fillna(0) for warmup features after labeling
 
-6. Walk-forward K-fold
-     · TimeSeriesSplit(n_splits=4) — no look-ahead
-     · Per fold: StandardScaler on train, fit LR(C=0.1), score on test
+7. Compute uniqueness sample weights (--weights uniq, default)
+     · weight_i = mean(1 / concurrency[t]) over label window [t0_i, t1_i]
+     · Normalized to mean 1; passed as sample_weight to LR (AFML Ch. 4)
+
+8. Walk-forward PurgedKFold (--cv purged --embargo-pct 0.01, default)
+     · Purge: drop train samples whose label window overlaps the test
+     · Embargo: drop 1% of samples immediately post-test (AFML Ch. 7)
+     · Per fold: StandardScaler on train, fit LR(penalty=l1, C=0.1)
      · Report: AUC, WR@threshold, PF
 
-7. Refit final model on all data, export
+9. Refit final model on all data with same (l1 + uniq + CUSUM) config
      · canonical path → backend/src/ml/model.json
-     · experiment path → ml/reports/expN_*.json (never the canonical file)
+     · experiment path → ml/models/experiments/model_<id>.json
 ```
 
 ---
