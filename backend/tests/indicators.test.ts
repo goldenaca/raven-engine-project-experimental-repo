@@ -20,24 +20,42 @@ describe('calcEMA', () => {
     expect(result.length).toBe(values.length);
   });
 
-  it('pads first period-1 elements with NaN', () => {
+  it('has no NaN warmup — seeds y[0] = x[0] to match pandas ewm(adjust=False)', () => {
     const values = [1, 2, 3, 4, 5];
     const result = calcEMA(values, 3);
-    expect(result[0]).toBeNaN();
-    expect(result[1]).toBeNaN();
-    expect(result[2]).not.toBeNaN();
+    expect(result[0]).toBe(1);  // seed
+    expect(result.every((v) => !isNaN(v))).toBe(true);
   });
 
-  it('first valid value equals SMA of first period values', () => {
+  it('first value equals the first input (no SMA seed — pandas ewm semantics)', () => {
     const values = [10, 20, 30, 40, 50];
     const result = calcEMA(values, 3);
-    expect(result[2]).toBe(20);
+    // alpha = 2/(3+1) = 0.5
+    expect(result[0]).toBe(10);
+    expect(result[1]).toBe(0.5 * 20 + 0.5 * 10);  // 15
+    expect(result[2]).toBe(0.5 * 30 + 0.5 * 15);  // 22.5
   });
 
-  it('returns all NaN when input shorter than period', () => {
+  it('produces valid output even when input shorter than period', () => {
     const values = [1, 2];
     const result = calcEMA(values, 5);
-    expect(result.every((v) => isNaN(v))).toBe(true);
+    // alpha = 2/6 = 1/3
+    expect(result[0]).toBe(1);
+    expect(result[1]).toBeCloseTo(1 + (1 / 3) * (2 - 1), 10);
+  });
+
+  it('returns all NaN for empty input', () => {
+    const result = calcEMA([], 5);
+    expect(result.length).toBe(0);
+  });
+
+  it('carries forward the last valid value through NaN inputs (pandas ewm NaN handling)', () => {
+    const values = [1, 2, NaN, 4];
+    const result = calcEMA(values, 3);
+    expect(result[0]).toBe(1);
+    expect(result[1]).toBe(1.5);     // alpha=0.5
+    expect(result[2]).toBe(1.5);     // NaN input → carry forward
+    expect(result[3]).toBe(0.5 * 4 + 0.5 * 1.5);  // 2.75
   });
 });
 
@@ -77,12 +95,13 @@ describe('calcMACD', () => {
     expect(macd[25]).not.toBeNaN();
   });
 
-  it('NaN-pads signal for first slow-1+signalPeriod-1 indices', () => {
+  it('NaN-pads signal for first slow-1 indices (matches MACD warmup — no extra signalPeriod warmup under pandas ewm)', () => {
     const { signal } = calcMACD(closes, 12, 26, 9);
-    for (let i = 0; i < 33; i++) {
+    // Signal EMA inherits pandas ewm semantics: valid from the first valid MACD bar.
+    for (let i = 0; i < 25; i++) {
       expect(signal[i]).toBeNaN();
     }
-    expect(signal[33]).not.toBeNaN();
+    expect(signal[25]).not.toBeNaN();
   });
 
   it('histogram = macd - signal where both valid', () => {

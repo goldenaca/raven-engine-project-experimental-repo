@@ -7,21 +7,25 @@ import { OHLCV } from '../types';
  */
 
 export function calcEMA(values: number[], period: number): number[] {
+  // Matches pandas `Series.ewm(span=period, adjust=False, min_periods=0).mean()`,
+  // which is what `ta.trend.EMAIndicator` uses in the Python training pipeline.
+  // Seed: y[0] = x[0] (no SMA warmup). Recurrence: y[i] = alpha*x[i] + (1-alpha)*y[i-1]
+  // with alpha = 2/(period+1). NaN inputs carry-forward the previous value (matches
+  // pandas ewm behavior with `fillna=False`). Changed from prior SMA-seeded impl
+  // to fix training↔inference feature drift — see backend/tests/python-parity.test.ts.
   const result: number[] = new Array(values.length).fill(NaN);
-  if (values.length < period) return result;
-
-  const multiplier = 2 / (period + 1);
-
-  let sum = 0;
-  for (let i = 0; i < period; i++) {
-    sum += values[i];
+  if (values.length === 0) return result;
+  const alpha = 2 / (period + 1);
+  let prev = NaN;
+  for (let i = 0; i < values.length; i++) {
+    const x = values[i];
+    if (isNaN(x)) {
+      result[i] = prev;
+      continue;
+    }
+    prev = isNaN(prev) ? x : alpha * x + (1 - alpha) * prev;
+    result[i] = prev;
   }
-  result[period - 1] = sum / period;
-
-  for (let i = period; i < values.length; i++) {
-    result[i] = (values[i] - result[i - 1]) * multiplier + result[i - 1];
-  }
-
   return result;
 }
 

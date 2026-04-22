@@ -71,9 +71,12 @@ export function extractFeatures(
   const { histogram: mhist } = calcMACD(closes, MACD_FAST_PERIOD, MACD_SLOW_PERIOD, MACD_SIGNAL_PERIOD);
   const bb = calcBB(closes, ML_BB_PERIOD, ML_BB_STDDEV);
   const { adx, diPlus, diMinus } = calcADX(candles, ML_ADX_PERIOD);
-  // Training (ta.momentum.StochasticOscillator.stoch()) returns SMA(3)-smoothed %K,
-  // which in our calcStochastic is the `d` series (slowed %K). Use that for parity.
-  const { d: sk } = calcStochastic(candles, ML_STOCH_K_PERIOD, ML_STOCH_D_PERIOD);
+  // Training uses `ta.momentum.StochasticOscillator.stoch()` which returns RAW
+  // %K (not SMA-smoothed). Our calcStochastic's `k` field is raw %K; `d` is the
+  // SMA-smoothed version used for display. For training-inference parity we
+  // MUST use `k`. Previously used `d` which caused up to 50-point drift on
+  // this feature — see backend/tests/python-parity.test.ts diagnostic.
+  const { k: sk } = calcStochastic(candles, ML_STOCH_K_PERIOD, ML_STOCH_D_PERIOD);
   const volumes = candles.map((c) => c.volume);
   const volSma = calcSMA(volumes, ML_VOLUME_SMA_PERIOD);
   const roc5 = calcROC(closes, ML_ROC_FAST_PERIOD);
