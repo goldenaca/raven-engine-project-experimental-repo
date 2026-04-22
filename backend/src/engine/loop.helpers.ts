@@ -43,14 +43,29 @@ export async function manageOpenPositions(): Promise<void> {
   const longTrade = await getOpenTrade('long');
   const shortTrade = await getOpenTrade('short');
 
+  // Per-position try-catch: a failure in LONG verification must NOT prevent
+  // SHORT verification. Otherwise a single network blip on one side leaves
+  // the other position unmonitored for a full 5-minute cycle.
   if (longTrade) {
     log.info({ tradeId: longTrade.id, entry: longTrade.entry_price }, 'Managing open LONG position');
-    await checkPosition(longTrade);
+    try {
+      await checkPosition(longTrade);
+    } catch (e) {
+      const err = e as Error;
+      log.error({ tradeId: longTrade.id, error: err.message, stack: err.stack }, 'CRITICAL: LONG checkPosition failed');
+      await logEvent('position_check_failed', 'long_4h', { tradeId: longTrade.id, error: err.message }).catch(() => {});
+    }
   }
 
   if (shortTrade) {
     log.info({ tradeId: shortTrade.id, entry: shortTrade.entry_price }, 'Managing open SHORT position');
-    await checkPosition(shortTrade);
+    try {
+      await checkPosition(shortTrade);
+    } catch (e) {
+      const err = e as Error;
+      log.error({ tradeId: shortTrade.id, error: err.message, stack: err.stack }, 'CRITICAL: SHORT checkPosition failed');
+      await logEvent('position_check_failed', 'short_2h', { tradeId: shortTrade.id, error: err.message }).catch(() => {});
+    }
   }
 }
 
