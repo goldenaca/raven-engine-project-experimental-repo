@@ -15,6 +15,7 @@ ml/data/btc_1h_raw.csv). Subsequent runs skip the download.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -35,6 +36,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.preprocessing import StandardScaler
+
+# Local modules (added for A/B/C experiments)
+from cv import PurgedKFold
+from weights import compute_uniqueness_weights
 
 # ─── Paths ─────────────────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parent
@@ -571,23 +576,52 @@ def simulate_short(idx: int, c: np.ndarray, h: np.ndarray, l: np.ndarray, max_ho
     return (entry - c[end_idx]) / entry - FEE_RT
 
 
-def label_signals(features: pd.DataFrame, ind: dict[str, np.ndarray], side: str) -> pd.DataFrame:
-    """Attach a binary label to every bar where the D_RSI pre-filter passes."""
+def label_signals(
+    features: pd.DataFrame,
+    ind: dict[str, np.ndarray],
+    side: str,
+    skip_rsi_filter: bool = False,
+    cusum_h: float = 0.0,
+) -> pd.DataFrame:
+    """Attach a binary label to every bar where the D_RSI pre-filter passes.
+
+    `skip_rsi_filter=True` (Exp D) bypasses the directional gate so every bar
+    with a valid label window becomes a training sample.
+
+    `cusum_h > 0` (Exp H) applies a symmetric CUSUM filter on log returns:
+    only bars where the absolute cumulative log-return since the last event
+    exceeds `cusum_h` become samples. This reduces samples to the informative
+    subset (AFML Chapter 2).
+
+    Returned frame carries a `bar_idx` column: the positional index of each
+    sample in the original `features` frame. Used by PurgedKFold (label-window
+    overlap) and by compute_uniqueness_weights (sample concurrency).
+    """
     c, h, l = ind["close"], ind["high"], ind["low"]
     atr14 = ind["atr14"]
     labels = np.full(len(features), np.nan)
     pnls = np.full(len(features), np.nan)
 
+    # Symmetric CUSUM event mask: set True for bars that are eligible
+    cusum_mask = np.ones(len(features), dtype=bool)
+    if cusum_h > 0:
+        cusum_mask = _cusum_filter_mask(c, cusum_h)
+        n_events = int(cusum_mask.sum())
+        print(f"[cusum] h={cusum_h:.4f}  events={n_events}/{len(features)} "
+              f"({n_events/max(len(features),1)*100:.1f}%)")
+
     d_rsi = features["d_rsi"].to_numpy()
     for i in range(len(features)):
+        if not cusum_mask[i]:
+            continue
         if np.isnan(d_rsi[i]):
             continue
         if side == "long":
-            if d_rsi[i] <= DAILY_RSI_LONG:
+            if not skip_rsi_filter and d_rsi[i] <= DAILY_RSI_LONG:
                 continue
             pnl = simulate_long(i, c, h, l, atr14, LONG_MAX_HOLD)
         else:
-            if d_rsi[i] >= DAILY_RSI_SHORT:
+            if not skip_rsi_filter and d_rsi[i] >= DAILY_RSI_SHORT:
                 continue
             pnl = simulate_short(i, c, h, l, SHORT_MAX_HOLD)
         if np.isnan(pnl):
@@ -598,12 +632,38 @@ def label_signals(features: pd.DataFrame, ind: dict[str, np.ndarray], side: str)
     features = features.copy()
     features["label"] = labels
     features["pnl"] = pnls
-    # Keep every labeled row; fill NaN features with 0 so warmup bars aren't
-    # discarded. Post-scaling, 0 ≈ the feature mean, which is a neutral "no-op"
-    # for the model. Matches the backtest notebook semantics.
+    features["bar_idx"] = np.arange(len(features), dtype=np.int64)
     feat_df = features.dropna(subset=["label"]).copy()
     feat_df[FEATURE_NAMES] = feat_df[FEATURE_NAMES].fillna(0.0)
     return feat_df
+
+
+def _cusum_filter_mask(closes: np.ndarray, h: float) -> np.ndarray:
+    """Symmetric CUSUM event filter on log-returns.
+
+    Returns boolean array: True where |cum_log_return since last reset| > h.
+    At each event, both positive and negative cumulative counters reset.
+    First valid bar is always False (no prior close to diff against).
+
+    Reference: AFML (Lopez de Prado 2018) Chapter 2.5.2.
+    """
+    n = len(closes)
+    mask = np.zeros(n, dtype=bool)
+    s_pos = 0.0
+    s_neg = 0.0
+    for i in range(1, n):
+        if closes[i - 1] <= 0 or closes[i] <= 0:
+            continue
+        r = np.log(closes[i] / closes[i - 1])
+        s_pos = max(0.0, s_pos + r)
+        s_neg = min(0.0, s_neg + r)
+        if s_pos > h:
+            mask[i] = True
+            s_pos = 0.0
+        elif s_neg < -h:
+            mask[i] = True
+            s_neg = 0.0
+    return mask
 
 
 # ─── Spot check ────────────────────────────────────────────────────────────
@@ -650,10 +710,23 @@ def spot_check(df: pd.DataFrame, name: str, reference_path: Path) -> None:
 
 
 # ─── Training ──────────────────────────────────────────────────────────────
+def _make_classifier(penalty: str, C: float) -> LogisticRegression:
+    """Build an LR classifier. L1 needs liblinear; L2 uses lbfgs (default)."""
+    if penalty == "l1":
+        return LogisticRegression(penalty="l1", solver="liblinear", C=C, max_iter=2000)
+    return LogisticRegression(penalty="l2", C=C, max_iter=1000)
+
+
 def train_engine(
     df: pd.DataFrame,
     name: str,
     feature_subset: list[str] | None = None,
+    *,
+    cv_mode: str = "tss",          # "tss" or "purged"
+    embargo_pct: float = 0.01,
+    weights_mode: str = "none",    # "none" or "uniq"
+    penalty: str = "l2",           # "l1" or "l2"
+    C: float = 0.1,
 ) -> dict[str, Any]:
     """Train an LR meta-labeler on `df`.
 
@@ -663,23 +736,50 @@ def train_engine(
     subset. This keeps `model.json` format-compatible with the backend's
     model-loader.ts (validates length 29) — zero-coef features contribute 0 to
     the logit, mathematically identical to having been excluded entirely.
+
+    Experiment options:
+    - cv_mode="purged": AFML PurgedKFold with embargo (label-overlap aware).
+    - weights_mode="uniq": AFML average-uniqueness sample weights.
+    - penalty="l1": L1 Lasso regularization (drives uninformative coefs to 0).
     """
     cols = feature_subset if feature_subset is not None else FEATURE_NAMES
     X = df[cols].to_numpy()
     y = df["label"].to_numpy().astype(int)
     pnl = df["pnl"].to_numpy()
+    bar_idx = df["bar_idx"].to_numpy() if "bar_idx" in df.columns else np.arange(len(df))
+    max_hold = LONG_MAX_HOLD if name == "long" else SHORT_MAX_HOLD
+    t0 = bar_idx
+    t1 = bar_idx + max_hold
 
-    print(f"[train {name}] samples={len(X)} features={len(cols)} positive_rate={y.mean():.3f}")
+    # Sample weights (optional)
+    sample_weight_full = None
+    if weights_mode == "uniq":
+        sample_weight_full = compute_uniqueness_weights(t0, t1)
+        print(f"[train {name}] uniqueness weights: min={sample_weight_full.min():.3f} "
+              f"max={sample_weight_full.max():.3f} mean={sample_weight_full.mean():.3f}")
 
-    tscv = TimeSeriesSplit(n_splits=4)
+    print(f"[train {name}] samples={len(X)} features={len(cols)} "
+          f"positive_rate={y.mean():.3f} cv={cv_mode} weights={weights_mode} penalty={penalty}")
+
+    # CV splitter
+    if cv_mode == "purged":
+        cv_obj = PurgedKFold(n_splits=4, embargo_pct=embargo_pct)
+        splits = list(cv_obj.split(X, t0, t1))
+    else:
+        tscv = TimeSeriesSplit(n_splits=4)
+        splits = list(tscv.split(X))
+
     fold_metrics: list[dict[str, float]] = []
 
-    for fold, (tr, te) in enumerate(tscv.split(X)):
+    for fold, (tr, te) in enumerate(splits):
         sc = StandardScaler().fit(X[tr])
         Xtr = sc.transform(X[tr])
         Xte = sc.transform(X[te])
-        clf = LogisticRegression(C=0.1, max_iter=1000)
-        clf.fit(Xtr, y[tr])
+        clf = _make_classifier(penalty, C)
+        if sample_weight_full is not None:
+            clf.fit(Xtr, y[tr], sample_weight=sample_weight_full[tr])
+        else:
+            clf.fit(Xtr, y[tr])
         probs = clf.predict_proba(Xte)[:, 1]
         threshold = LONG_THRESHOLD if name == "long" else SHORT_THRESHOLD
         take = probs >= threshold
@@ -699,13 +799,23 @@ def train_engine(
             "fold": fold, "n_train": len(tr), "n_test": len(te),
             "n_taken": n_taken, "wr": wr, "pf": pf, "auc": auc,
         })
-        print(f"[train {name}] fold{fold} n_taken={n_taken:>5} wr={wr:.3f} pf={pf:.2f} auc={auc:.3f}")
+        print(f"[train {name}] fold{fold} n_train={len(tr):>6} n_taken={n_taken:>5} "
+              f"wr={wr:.3f} pf={pf:.2f} auc={auc:.3f}")
 
     # Final model: fit on all data (scaler + LR) using the selected subset
     scaler = StandardScaler().fit(X)
     X_scaled = scaler.transform(X)
-    clf = LogisticRegression(C=0.1, max_iter=1000)
-    clf.fit(X_scaled, y)
+    clf = _make_classifier(penalty, C)
+    if sample_weight_full is not None:
+        clf.fit(X_scaled, y, sample_weight=sample_weight_full)
+    else:
+        clf.fit(X_scaled, y)
+
+    # L1: surface which features survived (non-zero coef) for the report
+    survived = [(cols[i], float(clf.coef_[0][i])) for i in range(len(cols)) if abs(clf.coef_[0][i]) > 1e-8]
+    if penalty == "l1":
+        print(f"[train {name}] L1 kept {len(survived)}/{len(cols)} features: "
+              f"{[s[0] for s in survived]}")
 
     # Pad to full 29-feature schema. Features NOT in subset get:
     #   coef=0 (zero contribution to logit), mean=0, scale=1 (neutral identity).
@@ -718,6 +828,12 @@ def train_engine(
         full_scales[full_idx] = float(scaler.scale_[i])
         full_coefs[full_idx] = float(clf.coef_[0][i])
 
+    # If L1 pruned features to 0, reflect that in active_features (drop zeros)
+    if penalty == "l1":
+        active = [f for (f, c) in survived]
+    else:
+        active = list(cols)
+
     cfg: dict[str, Any] = {
         "feature_names": FEATURE_NAMES,
         "scaler_mean": full_means,
@@ -725,35 +841,99 @@ def train_engine(
         "coefficients": full_coefs,
         "intercept": float(clf.intercept_[0]),
         "threshold": LONG_THRESHOLD if name == "long" else SHORT_THRESHOLD,
-        "active_features": list(cols),
+        "active_features": active,
     }
 
     report_path = REPORTS_DIR / f"{name}_metrics.json"
     report_path.write_text(json.dumps({
         "name": name, "samples": int(len(X)),
         "feature_count_used": len(cols),
+        "cv_mode": cv_mode, "weights_mode": weights_mode,
+        "penalty": penalty, "C": C,
+        "active_features_final": active,
         "folds": fold_metrics,
     }, indent=2))
     print(f"[train {name}] report -> {report_path}")
     return cfg
 
 
-def export_model(long_cfg: dict[str, Any], short_cfg: dict[str, Any], n_candles_1h: int) -> None:
-    # v2.1.2: retrained on fresh real-futures data from fapi.binance.com
-    # (btc_1h_6years.csv sourced via download_data.py, 2020-04-04 → 2026-04-21).
-    # Same thresholds + active features as 2.1.1, coefficients refined.
+def export_model(
+    long_cfg: dict[str, Any],
+    short_cfg: dict[str, Any],
+    n_candles_1h: int,
+    output_path: Path,
+    version: str = "2.2.0",
+    metadata: dict[str, Any] | None = None,
+) -> None:
     model = {
-        "version": "2.1.2",
+        "version": version,
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "training_candles": n_candles_1h,
         "engines": {"long": long_cfg, "short": short_cfg},
     }
-    OUTPUT_JSON.write_text(json.dumps(model, indent=2))
-    print(f"[export] model -> {OUTPUT_JSON}")
+    if metadata:
+        model["experiment_metadata"] = metadata
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(model, indent=2))
+    print(f"[export] model -> {output_path}")
+
+
+# ─── CLI parsing ───────────────────────────────────────────────────────────
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Train LR meta-labeler for the BTC/USDT bot.")
+    # Defaults reflect the v2.2.0 winner config (ABC + CUSUM).
+    # See ml/results/README.md and ml/results/validation/README.md for the
+    # experiment battery that validated this combo.
+    p.add_argument("--cv", choices=["tss", "purged"], default="purged",
+                   help="CV splitter: purged (AFML PurgedKFold+embargo, v2.2.0 default) or tss (legacy)")
+    p.add_argument("--embargo-pct", type=float, default=0.01,
+                   help="Embargo fraction for purged CV (default 0.01)")
+    p.add_argument("--weights", choices=["none", "uniq"], default="uniq",
+                   help="Sample weights: uniq (AFML avg-uniqueness, v2.2.0 default) or none")
+    p.add_argument("--penalty", choices=["l1", "l2"], default="l1",
+                   help="LR regularization penalty: l1 (Lasso, v2.2.0 default) or l2")
+    p.add_argument("--C", type=float, default=0.1,
+                   help="LR inverse regularization strength (default 0.1)")
+    p.add_argument("--skip-rsi-filter", action="store_true",
+                   help="Exp D: don't filter labels by Daily RSI (train on all bars)")
+    p.add_argument("--cusum-h", type=float, default=0.005,
+                   help="CUSUM threshold on log-returns. 0.005 = 0.5%% (v2.2.0 default). 0 disables")
+    p.add_argument("--long-features", default="full",
+                   help="LONG feature set: 'full' (29), 'subset' (SHORT_FEATURE_SUBSET), or comma-separated list")
+    p.add_argument("--short-features", default="subset",
+                   help="SHORT feature set: 'full' (29), 'subset' (SHORT_FEATURE_SUBSET), or comma-separated list")
+    p.add_argument("--output", type=str, default=None,
+                   help="Output model.json path (default: backend/src/ml/model.json)")
+    p.add_argument("--version", dest="version_tag", type=str, default="2.2.0",
+                   help="Model version string (default 2.2.0)")
+    p.add_argument("--exp-id", type=str, default=None,
+                   help="Experiment ID stored in model metadata for traceability")
+    return p.parse_args()
+
+
+def resolve_feature_set(spec: str) -> list[str] | None:
+    """'full' → None (use all 29). 'subset' → SHORT_FEATURE_SUBSET. Else CSV."""
+    if spec == "full":
+        return None
+    if spec == "subset":
+        return list(SHORT_FEATURE_SUBSET)
+    cols = [s.strip() for s in spec.split(",") if s.strip()]
+    for c in cols:
+        if c not in FEATURE_NAMES:
+            raise ValueError(f"Unknown feature '{c}'. Must be one of {FEATURE_NAMES}")
+    return cols
 
 
 # ─── Main ──────────────────────────────────────────────────────────────────
 def main() -> int:
+    args = parse_args()
+
+    # Resolve output path (default = backend/src/ml/model.json)
+    output_path = Path(args.output) if args.output else OUTPUT_JSON
+    print(f"[main] Output -> {output_path}")
+    print(f"[main] cv={args.cv} weights={args.weights} penalty={args.penalty} "
+          f"C={args.C} skip_rsi={args.skip_rsi_filter} exp_id={args.exp_id}")
+
     # Prefer local curated CSV (real market prices). Falls back to Binance fetch
     # only if the local CSV is missing. The Binance fetch honours TESTNET from
     # backend/.env, so with TESTNET=true it returns DEMO prices which differ
@@ -811,23 +991,46 @@ def main() -> int:
     print(f"[diag] feat_4h NaN per col (top 10):\n{nan_by_col_long.sort_values(ascending=False).head(10)}")
 
     # Label
-    long_df = label_signals(feat_4h, ind_4h, "long")
-    short_df = label_signals(feat_2h, ind_2h, "short")
+    long_df = label_signals(feat_4h, ind_4h, "long",
+                             skip_rsi_filter=args.skip_rsi_filter, cusum_h=args.cusum_h)
+    short_df = label_signals(feat_2h, ind_2h, "short",
+                              skip_rsi_filter=args.skip_rsi_filter, cusum_h=args.cusum_h)
     print(f"[main] labeled long={len(long_df)} short={len(short_df)}")
 
-    # Spot check vs backtest reference (LONG only — that's what the reference captures)
-    spot_check(long_df, "long", ROOT / "reference" / "ml_reference.json")
+    # Spot check vs legacy v2.1.2 reference — only meaningful under legacy training knobs.
+    # With the v2.2.0 defaults (purged/uniq/l1/cusum) this is skipped by design.
+    if args.cv == "tss" and args.weights == "none" and args.penalty == "l2" and not args.skip_rsi_filter and args.cusum_h == 0.0:
+        spot_check(long_df, "long", ROOT / "reference" / "ml_reference.json")
 
     if len(long_df) < 500 or len(short_df) < 500:
         print("[main] ERROR: insufficient labeled samples — check data and filters", file=sys.stderr)
         return 1
 
-    # Train
-    long_cfg = train_engine(long_df, "long")  # uses full 29 features (h_train=6 label)
-    short_cfg = train_engine(short_df, "short", feature_subset=SHORT_FEATURE_SUBSET)  # top-10 + h_train=8
+    # Resolve feature sets
+    long_feat = resolve_feature_set(args.long_features)
+    short_feat = resolve_feature_set(args.short_features)
 
-    # Export
-    export_model(long_cfg, short_cfg, len(df_1h))
+    # Train
+    long_cfg = train_engine(
+        long_df, "long", feature_subset=long_feat,
+        cv_mode=args.cv, embargo_pct=args.embargo_pct,
+        weights_mode=args.weights, penalty=args.penalty, C=args.C,
+    )
+    short_cfg = train_engine(
+        short_df, "short", feature_subset=short_feat,
+        cv_mode=args.cv, embargo_pct=args.embargo_pct,
+        weights_mode=args.weights, penalty=args.penalty, C=args.C,
+    )
+
+    # Export (attach experiment metadata for traceability)
+    metadata = {
+        "cv": args.cv, "embargo_pct": args.embargo_pct,
+        "weights": args.weights, "penalty": args.penalty, "C": args.C,
+        "skip_rsi_filter": args.skip_rsi_filter,
+        "long_features": args.long_features, "short_features": args.short_features,
+        "exp_id": args.exp_id,
+    }
+    export_model(long_cfg, short_cfg, len(df_1h), output_path, version=args.version_tag, metadata=metadata)
     return 0
 
 

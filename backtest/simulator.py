@@ -87,6 +87,10 @@ class BacktestConfig:
     disable_consumed: bool = False
     disable_loss_pause: bool = False
 
+    # Experiment toggles
+    disable_daily_rsi_filter: bool = False  # Exp D: let ML decide, no RSI gate
+    sizing_mode: str = "linear"             # "linear" (baseline) or "afml" (CDF-based)
+
 
 # ── State ──
 
@@ -398,17 +402,18 @@ def _evaluate_entry(
     if eng.cooldown_until > ts and not cfg.disable_cooldowns:
         return
 
-    # Guard: daily RSI filter
+    # Guard: daily RSI filter (Exp D: disable_daily_rsi_filter skips this gate)
     daily = daily_by_day.get(utc_day)
     if daily is None:
         return
     d_rsi = daily.get("d_rsi", float("nan"))
     if math.isnan(d_rsi):
         return
-    if side == "long" and d_rsi <= DAILY_RSI_THRESHOLD:
-        return
-    if side == "short" and d_rsi >= DAILY_RSI_THRESHOLD:
-        return
+    if not cfg.disable_daily_rsi_filter:
+        if side == "long" and d_rsi <= DAILY_RSI_THRESHOLD:
+            return
+        if side == "short" and d_rsi >= DAILY_RSI_THRESHOLD:
+            return
 
     # Get features for this timestamp
     row_idx = feat_idx.get(ts)
@@ -446,7 +451,21 @@ def _evaluate_entry(
 
     # Vol-scale sizing
     risk_pct, vol_ratio = vol_scale_risk(vr_atr, cfg)
-    final_risk = risk_pct * decision["risk_multiplier"]
+
+    # Risk multiplier: linear (baseline) or AFML CDF (Exp E)
+    if cfg.sizing_mode == "afml":
+        p = decision["probability"]
+        # z-score from p (Bernoulli std under H0); map via standard-normal CDF
+        # to a continuous size in (-1, 1). For p > 0.5 (taken), size > 0.
+        var = max(p * (1 - p), 1e-9)
+        z = (p - 0.5) / math.sqrt(var)
+        size = 2.0 * (0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))) - 1.0
+        # Scale size into [0, ml_max_risk_mult]. Size in ~(0, 1) for p > 0.5.
+        risk_mult = max(0.0, min(size * cfg.ml_max_risk_mult, cfg.ml_max_risk_mult))
+    else:
+        risk_mult = decision["risk_multiplier"]
+
+    final_risk = risk_pct * risk_mult
 
     # SL/TP
     if sl_atr_mult is not None:

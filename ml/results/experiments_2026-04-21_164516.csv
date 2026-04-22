@@ -1,0 +1,2 @@
+exp_id,description,cv,weights,penalty,skip_rsi_train,disable_daily_rsi_filter,sizing_mode,short_use_atr,short_sl_atr,short_tp_atr,n_trades,wr_pct,pf,total_pnl_pct,max_dd_pct,avg_hold_h,n_long,wr_long_pct,pf_long,pnl_long_pct,dd_long_pct,n_short,wr_short_pct,pf_short,pnl_short_pct,dd_short_pct,train_sec,sim_sec
+G_xgb,Exp G: XGBoost (non-linear tree ensemble),tss,none,l2,False,False,linear,False,2.0,4.0,1635,71.74,5.542,2276.49,-10.62,18.2,746,71.98,5.873,1163.23,-10.62,889,71.54,5.242,1113.26,-9.28,3.3,5.3

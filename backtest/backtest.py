@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from predictor import load_model
 from report import print_summary, write_report
-from simulator import run_simulation
+from simulator import BacktestConfig, run_simulation
 
 DEFAULT_CSV = ML_DIR / "data" / "btc_1h_6years.csv"
 DEFAULT_FEE_RT = 0.0012
@@ -62,6 +62,16 @@ def main() -> int:
     parser.add_argument("--slippage", type=float, default=0, help="Slippage in bps")
     parser.add_argument("--fee", type=float, default=DEFAULT_FEE_RT, help="Round-trip fee as decimal")
     parser.add_argument("--no-compound", action="store_true", help="Fixed capital (no compounding)")
+    # Experiment flags
+    parser.add_argument("--model", type=str, default=None, help="Path to model.json (default: backend/src/ml/model.json)")
+    parser.add_argument("--disable-daily-rsi-filter", action="store_true", help="Exp D: skip Daily RSI gate")
+    parser.add_argument("--sizing-mode", choices=["linear", "afml"], default="linear", help="Exp E: bet-sizing mode")
+    parser.add_argument("--short-use-atr", action="store_true", help="Exp F: SHORT uses ATR SL/TP instead of fixed pct")
+    parser.add_argument("--short-sl-atr-mult", type=float, default=2.0, help="Exp F: SHORT SL ATR multiplier")
+    parser.add_argument("--short-tp-atr-mult", type=float, default=4.0, help="Exp F: SHORT TP ATR multiplier")
+    parser.add_argument("--report-out", type=str, default=None, help="Path for JSON report (default: reports/backtest_result.json)")
+    parser.add_argument("--summary-json-out", type=str, default=None, help="Path for compact summary JSON (for orchestrators)")
+    parser.add_argument("--quiet", action="store_true", help="Suppress per-run printout (orchestrators)")
     args = parser.parse_args()
 
     csv_path = Path(args.csv)
@@ -104,12 +114,28 @@ def main() -> int:
     print(f"[build] Daily: {len(df_daily)} candles, {len(daily_feat)} feature rows")
     print(f"[build] Done in {time.time() - t0:.1f}s")
 
-    # Load ML model
-    model = load_model()
-    print(f"[model] Loaded v{model['version']}")
+    # Load ML model (optional custom path)
+    model_path = Path(args.model) if args.model else None
+    model = load_model(model_path) if model_path else load_model()
+    if not args.quiet:
+        print(f"[model] Loaded v{model['version']} from {model_path or '<default>'}")
+
+    # Build BacktestConfig with experiment flags
+    cfg = BacktestConfig(
+        capital=args.capital,
+        fee_rt=args.fee,
+        slippage_bps=args.slippage,
+        compound=not args.no_compound,
+        disable_daily_rsi_filter=args.disable_daily_rsi_filter,
+        sizing_mode=args.sizing_mode,
+        short_use_atr=args.short_use_atr,
+        short_sl_atr_mult=args.short_sl_atr_mult,
+        short_tp_atr_mult=args.short_tp_atr_mult,
+    )
 
     # Run simulation
-    print("[sim] Running full engine simulation...")
+    if not args.quiet:
+        print("[sim] Running full engine simulation...")
     t0 = time.time()
 
     trades = run_simulation(
@@ -122,13 +148,11 @@ def main() -> int:
         df_2h=df_2h,
         daily_feat=daily_feat,
         model=model,
-        capital=args.capital,
-        fee_rt=args.fee,
-        slippage_bps=args.slippage,
-        compound=not args.no_compound,
+        cfg=cfg,
     )
 
-    print(f"[sim] Done in {time.time() - t0:.1f}s — {len(trades)} trades")
+    if not args.quiet:
+        print(f"[sim] Done in {time.time() - t0:.1f}s - {len(trades)} trades")
 
     # Report
     config = {
@@ -139,10 +163,32 @@ def main() -> int:
         "data_source": csv_path.name,
         "model_version": model["version"],
         "n_candles_1h": len(df_1h),
+        "disable_daily_rsi_filter": args.disable_daily_rsi_filter,
+        "sizing_mode": args.sizing_mode,
+        "short_use_atr": args.short_use_atr,
+        "short_sl_atr_mult": args.short_sl_atr_mult,
+        "short_tp_atr_mult": args.short_tp_atr_mult,
     }
 
-    print_summary(trades, config)
-    write_report(trades, config)
+    if not args.quiet:
+        print_summary(trades, config)
+    report_out = Path(args.report_out) if args.report_out else None
+    write_report(trades, config, report_out)
+
+    # Compact summary JSON for orchestrators (single-line, easy to parse)
+    if args.summary_json_out:
+        from report import compute_stats
+        long_trades = [t for t in trades if t["side"] == "long"]
+        short_trades = [t for t in trades if t["side"] == "short"]
+        summary = {
+            "config": config,
+            "long": compute_stats(long_trades, "long"),
+            "short": compute_stats(short_trades, "short"),
+            "combined": compute_stats(trades, "combined"),
+        }
+        import json as _json
+        Path(args.summary_json_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.summary_json_out).write_text(_json.dumps(summary, indent=2))
 
     return 0
 

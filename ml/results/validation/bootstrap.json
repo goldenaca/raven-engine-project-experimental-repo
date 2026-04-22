@@ -1,0 +1,47 @@
+{
+  "n_resamples": 2000,
+  "n_trades": {
+    "baseline": 1610,
+    "winner": 1564
+  },
+  "point_estimate_noncompound": {
+    "baseline": {
+      "pnl_pct": 2233.65,
+      "dd_pct": -9.35
+    },
+    "winner": {
+      "pnl_pct": 2285.49,
+      "dd_pct": -9.17
+    }
+  },
+  "ci_95": {
+    "baseline_pnl": [
+      2014.17,
+      2456.29
+    ],
+    "baseline_dd": [
+      -17.47,
+      -8.24
+    ],
+    "winner_pnl": [
+      2064.46,
+      2506.15
+    ],
+    "winner_dd": [
+      -16.18,
+      -7.79
+    ],
+    "diff_pnl_winner_minus_baseline": [
+      -264.25,
+      375.26
+    ],
+    "diff_dd_winner_minus_baseline": [
+      -5.59,
+      7.48
+    ]
+  },
+  "prob": {
+    "winner_pnl_gt_baseline": 0.6155,
+    "winner_dd_better_than_baseline": 0.5695
+  }
+}

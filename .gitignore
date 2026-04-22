@@ -49,3 +49,9 @@ Thumbs.db
 
 # Claude
 *.local.json
+
+# ML experiment artifacts (regeneratable — keep README.md and *.csv summaries only)
+ml/results/summaries/
+ml/results/validation/summaries/
+ml/results/*.log
+ml/models/experiments/model_*_boosters/

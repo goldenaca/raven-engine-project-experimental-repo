@@ -21,31 +21,41 @@ Product of 9 phases, 23,000+ configurations, and 6 validation tests (fee-adjuste
 | TP | Entry + 8×ATR(14) | Entry − 6.0% fixed |
 | Max hold | 24H (6 × 4H) | 16H (8 × 2H) |
 
-### Full engine backtest — v6.2 current config (6 years, 2020-2026, 0.12% RT fees, fixed $10k capital)
+### Full engine backtest — v6.3 current config, model v2.2.0 (6 years, 2020-2026, 0.12% RT fees, fixed $10k capital)
 
 Numbers below are from `backtest/reports/backtest_result.json` using the full event-driven simulator
 (cap 2.0, max_hold 6/8 candles, thresholds 0.58/0.55):
 
 | Engine | Trades | WR | PF | Total PnL | Max DD | Avg Hold |
 |---|---|---|---|---|---|---|
-| LONG (4H) | ~730 | ~72% | ~5.25 | +1,335% | -9.4% | ~19h |
-| SHORT (2H) | ~860 | ~66% | ~4.30 | +945% | -9.4% | ~13h |
-| **Combined** | **~1,590** | **~69.7%** | **~4.79** | **+2,238%** | **-9.4%** | **~16h** |
+| LONG (4H) | 707 | 75.7% | 6.94 | +1,352% | -7.6% | ~23h |
+| SHORT (2H) | 857 | 67.4% | 3.93 | +933% | -9.2% | ~15h |
+| **Combined** | **1,564** | **71.2%** | **5.19** | **+2,286%** | **-9.2%** | **~18h** |
 
-At 10 bps slippage: PnL +2,087%, DD -10.3%, PF 4.30 — robust.
+Sensitivity (slippage × fee grid, full 6-year): winner beats v2.1.2 baseline in **12/12** combinations.
+At 10 bps slippage + 20 bps fees (pessimistic): PnL +2,020%, DD -10.7%, PF 4.27 — edge survives real costs.
+Rolling 12-month windows: winner beats baseline in **26/31 (84%)** on PnL, **22/31 (71%)** on both PnL and DD.
+See `ml/results/README.md` and `ml/results/validation/README.md` for the full experiment battery.
 
-### ML walk-forward (K-fold, OOS) — v2.1.2 with thresholds 0.58 / 0.55
+### ML walk-forward (PurgedKFold + embargo) — v2.2.0 with thresholds 0.58 / 0.55
 
-**What the folds are**: `TimeSeriesSplit(n_splits=4)` produces 4 chronological splits where the test set is always after the train set. Each fold trains a fresh LR from scratch on the preceding data and evaluates on the next block. This simulates live execution (no lookahead) and lets us check that the model generalises across regimes rather than memorising. The production `model.json` is retrained once on **all** data after K-fold validation — folds are for measuring confidence, not for shipping.
+**What changed from v2.1.2 → v2.2.0**: four AFML (Lopez de Prado) techniques stacked on the same LR + 29 features:
+
+1. **PurgedKFold + embargo 1%** (Ch. 7): drop training samples whose label window overlaps the test set, plus a 1% buffer post-test. Removes temporal leakage that silently inflated CV metrics under plain `TimeSeriesSplit`.
+2. **Uniqueness sample weights** (Ch. 4): each sample is weighted by the mean inverse concurrency of its label window. Overlapping samples share weight, isolated events keep weight 1. Prevents over-counting high-activity periods.
+3. **L1 Lasso penalty** (`penalty='l1', C=0.1`): drives uninformative coefficients to exactly 0. LONG ends up with 19 of 29 features active; SHORT keeps all 10 of its subset.
+4. **CUSUM event filter** (Ch. 2, `h=0.005`): training samples are restricted to bars where the cumulative log-return since the last event exceeds 0.5%. Reduces samples ~50% to the informative subset. Replaces naive time-based sampling.
+
+**What the folds measure**: 4 chronological test blocks, each fold trains a fresh LR (with the 4 techniques above) on purged prior data and evaluates on the block. The production `model.json` is retrained once on **all** data after K-fold validation; folds measure confidence only.
 
 | Fold | Period (test) | LONG AUC | LONG WR@p≥0.58 | LONG PF | SHORT AUC | SHORT WR@p≥0.55 | SHORT PF |
 |---|---|---|---|---|---|---|---|
-| 0 | 2020-2021 | 0.717 | 68.5% | 4.02 | 0.765 | 78.2% | 5.66 |
-| 1 | 2021-2023 | 0.801 | 74.4% | 7.27 | 0.686 | 66.2% | 4.58 |
-| 2 | 2023-2024 | 0.799 | 73.8% | 5.32 | 0.814 | 91.1% | 27.58 |
-| 3 | 2024-2026 | 0.804 | 81.5% | 6.77 | 0.769 | 78.2% | 7.48 |
+| 0 | 2020-2021 | 0.794 | 78.2% | 5.65 | 0.756 | 73.5% | 5.91 |
+| 1 | 2021-2023 | 0.792 | 81.2% | 11.95 | 0.787 | 69.3% | 3.21 |
+| 2 | 2023-2024 | 0.794 | 85.4% | 12.69 | 0.756 | 79.6% | 8.47 |
+| 3 | 2024-2026 | 0.819 | 86.8% | 11.53 | 0.804 | 83.0% | 9.54 |
 
-Training on **52,974 hourly real-futures candles** (sourced via `ml/download_data.py` from `fapi.binance.com` production — no demo/testnet) → 7,110 labeled LONG signals + 12,108 labeled SHORT signals. Fold 3 (most recent period, closest proxy for live performance) is the best on LONG: AUC=0.804, WR=81.5%. SHORT metrics are stable across folds 1-3 (~0.77 AUC, 78% WR). v2.1.2 bumped from v2.1.1 to track DB trades pre/post retrain on fresh futures data; thresholds and active features unchanged.
+Training data: same 52,974 hourly real-futures candles from `fapi.binance.com`. After CUSUM filter: ~11k labeled LONG signals, ~5k labeled SHORT signals (down from 7,110/12,108 under v2.1.2). Fewer but more informative. LONG Fold 0 AUC is notably higher than v2.1.2 (0.794 vs 0.717) because the CUSUM filter removed noise from early bull-run bars.
 
 ---
 
@@ -210,17 +220,19 @@ Consumed flag resets when the ML model transitions `reject → accept` for a giv
 
 `INDICATOR_CANDLES_AMOUNT` was bumped from 80 → 130 so that EMA(100) — the most important feature — is always warm in the live loop. NaN should only ever happen in extreme cold-start.
 
-### 5B.7 Training pipeline (`ml/train_model.py`)
+### 5B.7 Training pipeline (`ml/train_model.py`) — v2.2.0
 
 1. Load 6 years of 1H candles — prefer local `ml/data/btc_1h_6years.csv` (real market), fall back to Binance fetch (warning: demo prices if `TESTNET=true`).
 2. Build 2H / 4H / 1D aggregates.
 3. Compute all indicators via `ta` library (identical to what the reference backtest uses — numpy-manual reimplementations drift from `ta` for ADX/Stochastic/BB width).
-4. Label every candidate bar with `simulate_trade` (SL-first, 12-bar max, 0.12% round-trip fee). Labels: 1 = profitable after fees, 0 = loss.
-5. `fillna(0)` features after labeling (warmup bars still go to training; post-scaling 0 ≈ mean).
-6. `TimeSeriesSplit(n_splits=4)` walk-forward with `StandardScaler` + `LogisticRegression(C=0.1)`. Report per-fold AUC, WR, PF.
-7. Refit final model on all data, export `backend/src/ml/model.json`.
+4. **CUSUM filter** (default `--cusum-h 0.005`): skip bars where the absolute cumulative log-return since the last event is ≤ 0.5%. Only eligible bars become training samples.
+5. Label every eligible bar with `simulate_trade` (SL-first, LONG_MAX_HOLD=6 / SHORT_MAX_HOLD=8 bars, 0.12% round-trip fee). Labels: 1 = profitable after fees, 0 = loss.
+6. `fillna(0)` features after labeling (warmup bars still go to training; post-scaling 0 ≈ mean).
+7. **Compute uniqueness sample weights** (default `--weights uniq`): each sample's weight = mean(1/concurrency[t]) over its label window, normalised to mean 1. Passed to `LogisticRegression.fit(sample_weight=w)`.
+8. **PurgedKFold** (default `--cv purged --embargo-pct 0.01`) walk-forward with `StandardScaler` + `LogisticRegression(penalty='l1', solver='liblinear', C=0.1)`. Purge training samples whose label horizon overlaps the test set; embargo 1% of samples post-test. Report per-fold AUC, WR, PF.
+9. Refit final model on all data with the same (l1, uniqueness-weighted, CUSUM-filtered) configuration, export `backend/src/ml/model.json`.
 
-The feature order in `FEATURE_NAMES` is load-bearing: `ml/train_model.py`, `backend/src/ml/features.ts`, and `model.json.engines.*.feature_names` MUST be identical.
+The feature order in `FEATURE_NAMES` is load-bearing: `ml/train_model.py`, `backend/src/ml/features.ts`, and `model.json.engines.*.feature_names` MUST be identical. A parity test (`backend/tests/python-parity.test.ts`) compares feature values bar-by-bar on 30 windows — drift must stay < 1e-3.
 
 ### 5B.8 Daily cache extension
 

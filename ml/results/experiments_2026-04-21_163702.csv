@@ -1,0 +1,2 @@
+exp_id,description,cv,weights,penalty,skip_rsi_train,disable_daily_rsi_filter,sizing_mode,short_use_atr,short_sl_atr,short_tp_atr,n_trades,wr_pct,pf,total_pnl_pct,max_dd_pct,avg_hold_h,n_long,wr_long_pct,pf_long,pnl_long_pct,dd_long_pct,n_short,wr_short_pct,pf_short,pnl_short_pct,dd_short_pct,train_sec,sim_sec
+baseline,"v2.1.2 baseline: tss CV, no sample weights, L2, RSI filter, linear sizing, SHORT fixed %",tss,none,l2,False,False,linear,False,2.0,4.0,1610,69.88,4.735,2233.65,-9.35,18.2,749,73.16,5.884,1286.06,-7.02,861,67.02,3.831,947.59,-9.35,6.9,2.7

@@ -64,18 +64,23 @@ export default function MLFlowDiagram() {
           />
           <VerticalArrow />
           <Node
+            label="CUSUM event filter (h=0.5%)"
+            sub="solo bars con log-return acumulado > 0.5% → ~50% menos samples"
+          />
+          <VerticalArrow />
+          <Node
             label="Labelear cada señal candidata"
             sub="simular trade → 1 si tocó TP primero, 0 si SL"
           />
           <VerticalArrow />
           <Node
-            label="TimeSeriesSplit (4 folds)"
-            sub="train con pasado · test con futuro · reportar AUC/WR/PF"
+            label="PurgedKFold (4 folds, embargo 1%)"
+            sub="purge labels solapados · embargo post-test · reportar AUC/WR/PF"
           />
           <VerticalArrow />
           <Node
-            label="Entrenar LR final con toda la data"
-            sub="StandardScaler + LogisticRegression(C=0.1)"
+            label="Entrenar LR final (L1 Lasso)"
+            sub="LR(penalty=l1, C=0.1) + sample weights por uniqueness"
           />
           <VerticalArrow />
           <Node
@@ -137,10 +142,14 @@ export default function MLFlowDiagram() {
 
       <div className="mt-4 rounded-lg border border-violet-500/30 bg-violet-500/5 p-3 text-xs text-muted-foreground">
         <strong className="text-violet-300">Punto crítico</strong>: los 29
-        features tienen que estar en el <strong>mismo orden exacto</strong> en
-        Python (training) y TypeScript (producción). Si se desincronizan, el
-        modelo predice basura <em>sin dar error</em> — por eso hay tests
-        automáticos que comparan bar-a-bar ambos pipelines.
+        features tienen que estar en el <strong>mismo orden exacto</strong> y
+        computarse con fórmulas idénticas en Python (training) y TypeScript
+        (producción). Si se desincronizan, el modelo predice basura{" "}
+        <em>sin dar error</em>. Para prevenirlo hay un test automático de
+        parity (<code className="text-[11px]">backend/tests/python-parity.test.ts</code>)
+        que compara feature por feature sobre 30 ventanas de 130 velas spread
+        across 2020–2026. Tolerancia: drift máximo &lt; 1e-3 tras los fixes
+        del v2.2.0.
       </div>
     </div>
   );

@@ -33,7 +33,7 @@ export default function StrategyPage() {
         Raven Dual-Engine Meta-Labeler
       </h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        v6.2 · modelo ML v2.1.2 · BTC/USDT Perpetual Futures
+        v6.3 · modelo ML v2.2.0 · BTC/USDT Perpetual Futures
       </p>
 
       <nav className="mb-8 flex flex-wrap gap-2">
@@ -387,16 +387,41 @@ export default function StrategyPage() {
           <h3 className="mb-2 text-sm font-semibold">
             ¿Cómo se entrenó el modelo?
           </h3>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-3 text-sm text-muted-foreground">
             Se tomaron 6 años de datos reales de BTC/USDT futuros (52,974 velas horarias
             de 2020 a 2026, fetcheadas directo de Binance <code className="text-[11px]">fapi.binance.com</code>
             {" "}sin testnet). Para cada vela que cumplía las condiciones de entrada, se
             simuló qué habría pasado: ¿el trade habría sido rentable después de comisiones?
             Esa respuesta (sí/no) es la "etiqueta" que el modelo aprende a predecir.
-            El entrenamiento se hizo con <strong>validación walk-forward</strong>: se
-            divide la historia en 4 períodos cronológicos y en cada uno el modelo solo ve
-            datos del pasado para predecir el futuro — exactamente como funcionaría en vivo.
           </p>
+          <div className="mb-4 rounded-lg border border-violet-500/30 bg-violet-500/5 p-3 text-xs">
+            <div className="mb-2 font-semibold text-violet-200">
+              v2.2.0 — 4 técnicas AFML aplicadas al training
+            </div>
+            <ul className="ml-4 list-disc space-y-1.5 text-muted-foreground">
+              <li>
+                <strong className="text-violet-300">Purged K-Fold + embargo</strong> (López de Prado cap. 7):
+                al dividir los 4 folds de validación, se eliminan del training los samples cuyo label se
+                solapa temporalmente con el test, más un embargo 1% post-test. Previene leakage que infla AUC.
+              </li>
+              <li>
+                <strong className="text-violet-300">Sample weights por uniqueness</strong> (cap. 4):
+                cuando N trades candidatos están solapados en el tiempo, cada uno pesa ~1/N en el training en
+                vez de 1. Los eventos aislados mantienen peso 1. Así el modelo no se sobreajusta a movimientos
+                grandes con muchos samples cuasi-idénticos.
+              </li>
+              <li>
+                <strong className="text-violet-300">L1 Lasso</strong> en la regularización: empuja a 0
+                exactamente los coeficientes que no aportan. El modelo se poda solo (LONG: 19 de 29 features
+                activos; SHORT: 10 de 10).
+              </li>
+              <li>
+                <strong className="text-violet-300">CUSUM event filter</strong> (cap. 2, h=0.5%): solo se
+                entrena con bars donde el log-return acumulado desde el último evento supera 0.5%. Ignora
+                las velas "muertas" y aprende de las informativas — ~50% menos samples pero más estacionarios.
+              </li>
+            </ul>
+          </div>
 
           <h3 className="mb-2 text-sm font-semibold">
             ¿Cómo funciona la predicción en vivo?
@@ -540,19 +565,25 @@ export default function StrategyPage() {
           <p className="mb-3 text-sm text-muted-foreground">
             Para trading hay un detalle crítico: los trozos <strong>nunca pueden mezclarse en el tiempo</strong>.
             Si el modelo ve datos de julio para predecir febrero está "haciendo trampa" — en producción no
-            tenés el futuro. Por eso se usa <strong>TimeSeriesSplit</strong>: cada fold entrena con
-            datos <em>anteriores</em> al período de evaluación, simulando exactamente cómo operaría el bot en vivo.
+            tenés el futuro. Pero hay un segundo problema más sutil: cada etiqueta se construye simulando un trade
+            que dura hasta 6-8 bars hacia el futuro. Si el fold de train termina en julio y el de test
+            arranca en julio, los últimos samples del train tienen labels que "miran" dentro del test set →
+            leakage silencioso. Por eso usamos <strong>PurgedKFold con embargo</strong>: se eliminan del train
+            los samples cuya ventana de label se solapa con el test, más un 1% extra de buffer post-test.
           </p>
 
           <div className="mb-3 rounded-lg border border-white/10 bg-black/30 p-3 font-mono text-[11px] text-muted-foreground overflow-x-auto">
             <div className="mb-1 text-[10px] uppercase tracking-wider text-white/40">
-              División temporal (6 años, 4 folds)
+              PurgedKFold + embargo (6 años, 4 folds)
             </div>
             <pre className="leading-relaxed">{`2020 ───────────────────────────────────── 2026
-Fold 0: [TRAIN 2020-21]─[TEST 2021-22]
-Fold 1: [TRAIN 2020-22]────[TEST 22-23]
-Fold 2: [TRAIN 2020-23]───────[TEST 23-24]
-Fold 3: [TRAIN 2020-24]──────────[TEST 24-26]  ← más reciente`}</pre>
+Fold 0: [TRAIN] ░purge░ [TEST 2020-22] ▓embargo▓ [TRAIN]
+Fold 1: [TRAIN 2020-22] ░purge░ [TEST 22-23] ▓emb▓ [TRAIN]
+Fold 2: [TRAIN 2020-23] ░purge░ [TEST 23-24] ▓emb▓ [TRAIN]
+Fold 3: [TRAIN 2020-24] ░purge░ [TEST 24-26]  ← más reciente
+
+░purge░  = samples con label-horizon solapando el test
+▓emb▓    = embargo 1% post-test (~500 samples)`}</pre>
           </div>
 
           <p className="mb-3 text-sm text-muted-foreground">
@@ -584,13 +615,13 @@ Fold 3: [TRAIN 2020-24]──────────[TEST 24-26]  ← más reci
               "SHORT PF",
             ]}
             rows={[
-              ["0 (2020-2021)", "0.717", "69%", "4.02", "0.765", "78%", "5.66"],
-              ["1 (2021-2023)", "0.801", "74%", "7.27", "0.686", "66%", "4.58"],
-              ["2 (2023-2024)", "0.799", "74%", "5.32", "0.814", "91%", "27.58"],
-              ["3 (2024-2026)", "0.804", "82%", "6.77", "0.769", "78%", "7.48"],
+              ["0 (2020-2021)", "0.794", "78%", "5.65", "0.756", "74%", "5.91"],
+              ["1 (2021-2023)", "0.792", "81%", "11.95", "0.787", "69%", "3.21"],
+              ["2 (2023-2024)", "0.794", "85%", "12.69", "0.756", "80%", "8.47"],
+              ["3 (2024-2026)", "0.819", "87%", "11.53", "0.804", "83%", "9.54"],
             ]}
             highlightFirst
-            caption="Modelo v2.1.2 entrenado sobre 52 974 velas horarias de BTC/USDT futuros reales (fapi.binance.com). LONG usa 29 features, SHORT usa los 10 más importantes."
+            caption="Modelo v2.2.0 entrenado con PurgedKFold + uniqueness weights + L1 + CUSUM h=0.5% sobre 52 974 velas horarias de BTC/USDT futuros reales. LONG: 19 features activos tras Lasso. SHORT: 10 features."
           />
 
           <div className="mt-2 rounded-lg border border-green-500/30 bg-green-500/5 p-3 text-xs text-muted-foreground">

@@ -1,0 +1,21 @@
+regime,description,start,end,model,n_trades,wr_pct,pf,pnl_pct,dd_pct,avg_h,sec
+covid_aftermath,COVID aftermath (first 3 months of our data),2020-04-01,2020-06-30,baseline,54,77.78,6.338,87.25,-5.32,20.4,2.5
+covid_aftermath,COVID aftermath (first 3 months of our data),2020-04-01,2020-06-30,winner,54,75.93,7.136,88.38,-3.54,20.0,1.6
+bull_2020_h2,H2 2020 bull run buildup,2020-07-01,2020-12-31,baseline,126,76.19,8.224,190.26,-3.79,20.9,1.8
+bull_2020_h2,H2 2020 bull run buildup,2020-07-01,2020-12-31,winner,124,77.42,10.655,210.92,-3.08,21.0,1.7
+bull_2021_full,Full 2021 bull run + May crash,2021-01-01,2021-12-31,baseline,292,67.47,3.452,431.45,-9.25,16.3,1.8
+bull_2021_full,Full 2021 bull run + May crash,2021-01-01,2021-12-31,winner,284,69.37,3.965,464.21,-9.17,16.8,1.9
+bear_2022_full,Full 2022 bear market (top to bottom),2022-01-01,2022-12-31,baseline,300,65.67,3.437,355.87,-12.94,15.8,1.8
+bear_2022_full,Full 2022 bear market (top to bottom),2022-01-01,2022-12-31,winner,293,66.21,3.907,377.02,-11.71,15.7,1.8
+luna_crash,LUNA/UST collapse window,2022-05-01,2022-06-30,baseline,52,73.08,3.713,81.48,-9.02,13.8,1.6
+luna_crash,LUNA/UST collapse window,2022-05-01,2022-06-30,winner,51,66.67,3.369,77.52,-12.24,13.9,1.6
+ftx_collapse,FTX bankruptcy window,2022-10-15,2022-12-15,baseline,25,68.0,4.351,44.92,-7.14,15.5,1.6
+ftx_collapse,FTX bankruptcy window,2022-10-15,2022-12-15,winner,31,64.52,4.485,47.08,-5.53,15.1,1.6
+banking_2023,US banking crisis + BTC rally,2023-03-01,2023-04-30,baseline,22,63.64,2.225,21.07,-5.13,21.3,1.6
+banking_2023,US banking crisis + BTC rally,2023-03-01,2023-04-30,winner,24,58.33,2.755,26.37,-5.0,21.5,1.5
+bull_2024,2024 bull run (ETF approval + halving),2024-01-01,2024-12-31,baseline,250,72.4,5.36,348.72,-5.64,19.3,1.8
+bull_2024,2024 bull run (ETF approval + halving),2024-01-01,2024-12-31,winner,240,70.0,5.267,338.08,-5.91,19.3,1.7
+chop_2025,2025 choppy / sideways,2025-01-01,2025-12-31,baseline,245,66.53,3.763,261.42,-8.14,18.1,1.7
+chop_2025,2025 choppy / sideways,2025-01-01,2025-12-31,winner,230,70.87,4.704,278.02,-5.8,17.9,1.7
+recent_12m,Last 12 months (out-of-time),2025-04-21,2026-04-21,baseline,234,70.51,5.533,289.88,-8.14,18.5,1.8
+recent_12m,Last 12 months (out-of-time),2025-04-21,2026-04-21,winner,230,73.48,6.082,292.54,-5.8,18.3,1.8

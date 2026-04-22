@@ -1,0 +1,4 @@
+exp_id,description,cv,weights,penalty,skip_rsi_train,disable_daily_rsi_filter,sizing_mode,short_use_atr,short_sl_atr,short_tp_atr,n_trades,wr_pct,pf,total_pnl_pct,max_dd_pct,avg_hold_h,n_long,wr_long_pct,pf_long,pnl_long_pct,dd_long_pct,n_short,wr_short_pct,pf_short,pnl_short_pct,dd_short_pct,train_sec,sim_sec
+ABC_plus_H005,ABC training + CUSUM h=0.5%: Phase 1 + event filter,purged,uniq,l1,False,False,linear,False,2.0,4.0,1564,71.16,5.187,2285.49,-9.17,18.2,707,75.67,6.94,1352.24,-7.57,857,67.44,3.933,933.25,-9.17,2.7,3.8
+ABC_plus_H010,ABC training + CUSUM h=1.0%,purged,uniq,l1,False,False,linear,False,2.0,4.0,1560,70.51,5.061,2193.66,-11.78,18.2,717,74.62,6.497,1297.41,-6.97,843,67.02,3.947,896.25,-11.78,3.0,3.8
+B_plus_H005,B weights + CUSUM h=0.5%: minimal stack,tss,uniq,l2,False,False,linear,False,2.0,4.0,1502,71.24,5.085,2133.1,-11.75,18.1,683,74.82,6.783,1252.75,-7.86,819,68.25,3.882,880.35,-11.75,2.9,3.7
