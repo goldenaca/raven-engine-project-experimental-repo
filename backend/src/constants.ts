@@ -68,6 +68,14 @@ export const INDICATOR_CANDLES_AMOUNT = 130;
 // ─── Slippage Monitoring ──────────────────────────────────────
 export const SLIPPAGE_BPS_MULTIPLIER = 10_000;
 
+// ─── Capital Guard ─────────────────────────────────────────────
+// Minimum USDT balance required to attempt an entry. Below this, engines abort
+// gracefully (log + skip event, no Binance call). Protects against 0-balance
+// edge cases (fresh account, drained capital, API glitches returning 0).
+// Binance BTC/USDT futures min notional is ~20 USDT; keep 10 as lower bound
+// so any real-world capital clears this check, while sub-dust balances don't.
+export const MIN_NOTIONAL_USDT = 10;
+
 // ─── ML Meta-Labeler ──────────────────────────────────────────
 export const ML_THRESHOLD_LONG = 0.58;
 export const ML_THRESHOLD_SHORT = 0.55;

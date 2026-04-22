@@ -25,6 +25,7 @@ import {
   INDICATOR_CANDLES_AMOUNT,
   LONG_CANDLE_HOURS,
   ML_MAX_NAN_FEATURES,
+  MIN_NOTIONAL_USDT,
 } from '../constants';
 
 const log = createChildLogger('engine:long');
@@ -112,6 +113,11 @@ export const LongEngine = {
     const slDistanceAbs = atr14[last] * LONG_SL_ATR_MULT;
 
     const capital = await fetchBalance();
+    if (capital < MIN_NOTIONAL_USDT) {
+      log.warn({ capital, minRequired: MIN_NOTIONAL_USDT }, 'LONG aborted: capital below minimum notional');
+      await logEvent('long_skipped', 'long_4h', { reason: 'insufficient_capital', capital });
+      return;
+    }
     const size = calculatePositionSize(capital, finalRisk, slDistanceAbs);
 
     log.info({

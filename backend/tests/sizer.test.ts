@@ -74,4 +74,60 @@ describe('calculatePositionSize', () => {
     const large = calculatePositionSize(capital, 0.03, slAbs);
     expect(large).toBeGreaterThan(small);
   });
+
+  it('throws on slDistanceAbs = 0 (prevents Infinity)', () => {
+    expect(() => calculatePositionSize(10000, 0.02, 0)).toThrow(/slDistanceAbs/);
+  });
+
+  it('throws on NaN slDistanceAbs', () => {
+    expect(() => calculatePositionSize(10000, 0.02, NaN)).toThrow(/slDistanceAbs/);
+  });
+
+  it('throws on negative slDistanceAbs', () => {
+    expect(() => calculatePositionSize(10000, 0.02, -100)).toThrow(/slDistanceAbs/);
+  });
+
+  it('throws on capital = 0', () => {
+    expect(() => calculatePositionSize(0, 0.02, 1000)).toThrow(/capital/);
+  });
+
+  it('throws on NaN capital', () => {
+    expect(() => calculatePositionSize(NaN, 0.02, 1000)).toThrow(/capital/);
+  });
+
+  it('throws on Infinity capital', () => {
+    expect(() => calculatePositionSize(Infinity, 0.02, 1000)).toThrow(/capital/);
+  });
+
+  it('throws on riskPct = 0', () => {
+    expect(() => calculatePositionSize(10000, 0, 1000)).toThrow(/riskPct/);
+  });
+
+  it('throws on riskPct > 10% (safety ceiling)', () => {
+    expect(() => calculatePositionSize(10000, 0.11, 1000)).toThrow(/riskPct/);
+  });
+
+  it('throws on NaN riskPct', () => {
+    expect(() => calculatePositionSize(10000, NaN, 1000)).toThrow(/riskPct/);
+  });
+});
+
+describe('calculateRisk input validation', () => {
+  it('throws on NaN atr7', () => {
+    expect(() => calculateRisk(NaN, 50000, 2)).toThrow(/atr7/);
+  });
+
+  it('throws on zero close', () => {
+    expect(() => calculateRisk(500, 0, 2)).toThrow(/close/);
+  });
+
+  it('throws on negative atrAvg30', () => {
+    expect(() => calculateRisk(500, 50000, -1)).toThrow(/atrAvg30/);
+  });
+
+  it('accepts atrAvg30 = 0 (neutral vol ratio)', () => {
+    const { riskPct, volRatio } = calculateRisk(500, 50000, 0);
+    expect(volRatio).toBe(1.0);
+    expect(riskPct).toBeGreaterThan(0);
+  });
 });

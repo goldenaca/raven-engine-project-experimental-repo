@@ -23,6 +23,7 @@ import {
   INDICATOR_CANDLES_AMOUNT,
   SHORT_CANDLE_HOURS,
   ML_MAX_NAN_FEATURES,
+  MIN_NOTIONAL_USDT,
 } from '../constants';
 
 const log = createChildLogger('engine:short');
@@ -105,6 +106,11 @@ export const ShortEngine = {
     const slDistanceAbs = entry * SHORT_SL_PCT;
 
     const capital = await fetchBalance();
+    if (capital < MIN_NOTIONAL_USDT) {
+      log.warn({ capital, minRequired: MIN_NOTIONAL_USDT }, 'SHORT aborted: capital below minimum notional');
+      await logEvent('short_skipped', 'short_2h', { reason: 'insufficient_capital', capital });
+      return;
+    }
     const size = calculatePositionSize(capital, finalRisk, slDistanceAbs);
 
     log.info({
