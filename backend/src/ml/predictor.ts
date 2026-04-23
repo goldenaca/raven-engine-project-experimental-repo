@@ -33,7 +33,12 @@ export function predictProba(
     z += cfg.coefficients[i] * scaled;
   }
 
-  const probability = 1 / (1 + Math.exp(-z));
+  // Sigmoid with overflow clamp. At |z| > ~700, Math.exp(-z) under/overflows
+  // to 0 or Infinity and probability saturates silently. In practice a well-
+  // regularized LR produces |z| < 10, but 29 features × outlier inputs could
+  // theoretically push it higher. Clamp to [-50, 50] (probability stays
+  // within ±1e-22 of the unclamped value at |z|=50).
+  const probability = z > 50 ? 1 : z < -50 ? 0 : 1 / (1 + Math.exp(-z));
   return { probability, nanCount, nanFeatures };
 }
 

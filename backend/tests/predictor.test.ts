@@ -59,4 +59,18 @@ describe('predictProba', () => {
     const { nanCount } = predictProba({ a: 1 }, cfg);
     expect(nanCount).toBe(1);
   });
+
+  it('clamps sigmoid at z > 50 → probability = 1 (no Infinity overflow)', () => {
+    const cfg = makeCfg({ coefficients: [1000, 0], intercept: 0 });
+    const { probability } = predictProba({ a: 1, b: 0 }, cfg);
+    expect(probability).toBe(1);
+    expect(Number.isFinite(probability)).toBe(true);
+  });
+
+  it('clamps sigmoid at z < -50 → probability = 0 (no underflow to NaN)', () => {
+    const cfg = makeCfg({ coefficients: [-1000, 0], intercept: 0 });
+    const { probability } = predictProba({ a: 1, b: 0 }, cfg);
+    expect(probability).toBe(0);
+    expect(Number.isFinite(probability)).toBe(true);
+  });
 });
