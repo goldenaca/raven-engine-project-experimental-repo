@@ -129,6 +129,13 @@ Both engines share the same flow: (1) Daily RSI pre-filter, (2) fetch engine-tim
 - **1-candle cooldown after every trade close** (win or loss). Additional 2H cooldown on losses.
 - **Log `slippage_bps` per trade**. Monitor if SHORT avg exceeds 10bps.
 - **Demo Trading first**. Run on Binance Demo (`demo-fapi.binance.com` via `enableDemoTrading(true)`) for 1+ week before flipping `TESTNET=false` for production. The legacy `setSandboxMode` is deprecated and does NOT work for futures.
+- **Atomic entry order (audit C4)**. `insertTrade` with `status='pending'` and `entry_order_id=null` FIRST, THEN `placeLimitEntry` (which writes `pending_limit_*_id` state key), THEN `updateTrade` with the returned `entry_order_id`. Never the other way around — a crash between `placeLimitEntry` and `insertTrade` would leave an orphaned Binance order with no DB record. `reconcileOrphans()` at boot handles every crash window (see `backend/src/startup/reconcile.ts`).
+- **DB writes throw on permanent failure**. `setState`, `insertTrade`, `updateTrade`, `closeTrade` throw after 4 retries (exp backoff 500ms/1s/2s/4s). Reads (`getState`, `getOpenTrade`, etc.) stay lenient — return `''`/`null`/`[]`. A silent DB write = double-trades + orphaned positions; an exception propagates to the loop's `step()` wrapper which logs `loop_step_failed` and skips cleanly.
+- **Loop step isolation**. Each of the 5 main-loop stages runs inside `step(name, fn)` with its own try-catch. A network blip in `manageOpenPositions` must NOT skip the subsequent daily-indicator refresh or entry evaluation. Per-position try-catch inside `manageOpenPositions` — a failure on LONG doesn't skip SHORT.
+- **Daily cache uses only CLOSED candles**. `fetchDailyCandles` returns the current still-forming bar as the last entry; `filterClosedDailyCandles()` drops anything with `timestamp < now - 24h` before computing indicators. Otherwise `d_rsi`/`d_adx`/`d_trend` drift from training (which filters for closed bars via `bar_count=24`).
+- **Startup validation before scheduler**. `index.ts` calls `validateStartup()` (DB ping + exchange clock-drift + model version) then `reconcileOrphans()` before `startScheduler()`. Any failure keeps the API up but leaves the scheduler OFF for diagnostics.
+- **Process-level handlers registered**. `unhandledRejection` logs fatal but does NOT exit (surface bugs loudly without killing open-position management). `uncaughtException` logs fatal and exits 1 so the container restart policy takes over — safer than running in unknown state.
+- **Position sizer validates inputs**. `calculatePositionSize` throws on NaN/0/negative capital or slDistance, and caps `riskPct` at 10%. `fetchBalance` throws on malformed Binance response (missing `free`, non-finite USDT). Engines abort entry gracefully if balance < `MIN_NOTIONAL_USDT` (10 USDT).
 
 ## Code Rules
 
@@ -139,7 +146,13 @@ Both engines share the same flow: (1) Daily RSI pre-filter, (2) fetch engine-tim
 
 ## Database
 
-Supabase with 3 tables: `bot_state` (key-value), `trades`, `event_log`. Plus `trade_stats` view. Schema in `backend/supabase/migrations/001_initial_schema.sql`. Migration `005_add_ml.sql` adds `ml_probability`, `ml_risk_multiplier`, `ml_model_version`, `ml_features` (JSONB) columns to `trades` and seeds the new state keys (`daily_adx`, `daily_bbw`, `daily_atr_p`, `daily_trend`, `ml_last_accepted_long`, `ml_last_accepted_short`). Backend uses `SUPABASE_SERVICE_ROLE_KEY` to bypass RLS.
+Supabase with 3 tables: `bot_state` (key-value), `trades`, `event_log`. Plus `trade_stats` view. Schema in `backend/supabase/migrations/001_initial_schema.sql`. Migration `005_add_ml.sql` adds `ml_probability`, `ml_risk_multiplier`, `ml_model_version`, `ml_features` (JSONB) columns to `trades` and seeds the new state keys (`daily_adx`, `daily_bbw`, `daily_atr_p`, `daily_trend`, `ml_last_accepted_long`, `ml_last_accepted_short`). Migration `006_add_entry_order_id.sql` adds `entry_order_id` + `failure_reason` columns and `'failed'` to the valid `status` set (`'pending' | 'open' | 'closed' | 'failed'`); plus a partial index for the orphan-reconciliation scan. Backend uses `SUPABASE_SERVICE_ROLE_KEY` to bypass RLS.
+
+**Trade status transitions**:
+- `pending` → `open`: set once the limit-entry order fills and protection orders (SL/TP) are in place
+- `pending` → `failed`: set by `reconcileOrphans()` at boot when a crash left the entry half-committed (scenario A: no Binance order), OR by the engine's catch block if `placeLimitEntry` threw
+- `open` → `closed`: set by `closeTrade()` when SL/TP/timeout hits
+- `failed` rows are terminal; `getPendingTrade()`/`getOpenTrade()` never return them
 
 **Deprecated state keys** (still in DB but no longer read/written): `long_regime`, `short_regime`, `long_macd_above`, `daily_macd_bull`.
 
@@ -147,7 +160,17 @@ Supabase with 3 tables: `bot_state` (key-value), `trades`, `event_log`. Plus `tr
 
 Vitest with `vi.mock()` for DB/exchange dependencies. Tests live in `backend/tests/`. Pure logic modules (indicators, sizer, candle builder, ML predictor, ML feature extractor) tested with real values. Stateful modules (guard, anti-repeat) tested with mocked state.
 
+Current suite: **96 unit tests + 3 integration-skip tests** (99 total). Run: `cd backend && npx vitest run`.
+
 ML-specific tests:
-- `predictor.test.ts` — sigmoid math + NaN substitution behavior with golden inputs.
+- `predictor.test.ts` — sigmoid math + NaN substitution + sigmoid overflow clamp at \|z\|>50.
 - `features.test.ts` — the 29-key output, sign checks on monotonic series, hour/daily propagation.
-- `indicators-adx-bb-stoch.test.ts` — length invariant, warm-up NaN padding, spot values for the new indicators.
+- `indicators.test.ts` / `indicators-adx-bb-stoch.test.ts` — length invariant, NaN pads, spot values. EMA uses pandas `ewm(adjust=False)` semantics (no SMA seed, carry-forward on NaN) to match the Python trainer exactly.
+- `python-parity.test.ts` — diagnostic: reads 30 fixtures (15 LONG 4H + 15 SHORT 2H, 2020–2026) from `backend/tests/fixtures/python_parity.json` (generated by `ml/generate_parity_fixtures.py`). Asserts drift 0 on discrete features (hour, above_e21_count, divergence) and prints per-feature max/mean drift for continuous. Current drift: sk/dist_e100/mhist_norm exactly 0, rsi14 max 5.8e-3 (FP accumulation in Wilder smoothing, acceptable).
+
+Infra tests:
+- `sizer.test.ts` — vol-scale tiers + position-size formula + 13 input-validation cases (NaN, 0, negative, ceiling).
+- `loop.test.ts` — mainLoop step isolation: a failure in step N still runs steps N+1..5. Re-entrancy guard.
+- `state.test.ts` — setState retry+throw on permanent DB failure; getState stays lenient (returns `''`). Real timers (7.5s worst-case backoff).
+- `daily-cache-filter.test.ts` — `filterClosedDailyCandles` drops the in-progress daily bar.
+- `exchange-integration.test.ts` — real Binance smoke (fetchTime, fetchBalance, fetchOHLCV). SKIPS if `BINANCE_API_KEY` is not set, so CI passes without creds.

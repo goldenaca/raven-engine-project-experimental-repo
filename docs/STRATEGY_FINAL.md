@@ -41,7 +41,7 @@ See `ml/results/README.md` and `ml/results/validation/README.md` for the full ex
 
 **What changed from v2.1.2 → v2.2.0**: four AFML (Lopez de Prado) techniques stacked on the same LR + 29 features:
 
-1. **PurgedKFold + embargo 1%** (Ch. 7): drop training samples whose label window overlaps the test set, plus a 1% buffer post-test. Removes temporal leakage that silently inflated CV metrics under plain `TimeSeriesSplit`.
+1. **PurgedKFold + symmetric embargo 1%** (Ch. 7): drop training samples whose label window overlaps the test set, plus a 1% buffer on BOTH sides of the test fold (pre and post). Removes temporal leakage that silently inflated CV metrics under plain `TimeSeriesSplit`.
 2. **Uniqueness sample weights** (Ch. 4): each sample is weighted by the mean inverse concurrency of its label window. Overlapping samples share weight, isolated events keep weight 1. Prevents over-counting high-activity periods.
 3. **L1 Lasso penalty** (`penalty='l1', C=0.1`): drives uninformative coefficients to exactly 0. LONG ends up with 19 of 29 features active; SHORT keeps all 10 of its subset.
 4. **CUSUM event filter** (Ch. 2, `h=0.005`): training samples are restricted to bars where the cumulative log-return since the last event exceeds 0.5%. Reduces samples ~50% to the informative subset. Replaces naive time-based sampling.
@@ -229,7 +229,7 @@ Consumed flag resets when the ML model transitions `reject → accept` for a giv
 5. Label every eligible bar with `simulate_trade` (SL-first, LONG_MAX_HOLD=6 / SHORT_MAX_HOLD=8 bars, 0.12% round-trip fee). Labels: 1 = profitable after fees, 0 = loss.
 6. `fillna(0)` features after labeling (warmup bars still go to training; post-scaling 0 ≈ mean).
 7. **Compute uniqueness sample weights** (default `--weights uniq`): each sample's weight = mean(1/concurrency[t]) over its label window, normalised to mean 1. Passed to `LogisticRegression.fit(sample_weight=w)`.
-8. **PurgedKFold** (default `--cv purged --embargo-pct 0.01`) walk-forward with `StandardScaler` + `LogisticRegression(penalty='l1', solver='liblinear', C=0.1)`. Purge training samples whose label horizon overlaps the test set; embargo 1% of samples post-test. Report per-fold AUC, WR, PF.
+8. **PurgedKFold** (default `--cv purged --embargo-pct 0.01`) walk-forward with `StandardScaler` + `LogisticRegression(penalty='l1', solver='liblinear', C=0.1)`. Purge training samples whose label horizon overlaps the test set; **symmetric embargo** of 1% of samples BOTH before `[test_lo-emb, test_lo)` AND after `[test_hi, test_hi+emb)` the test fold. The purge handles label-horizon leakage; the symmetric embargo handles serial-correlation that persists beyond the label window (AFML Ch. 7). Report per-fold AUC, WR, PF.
 9. Refit final model on all data with the same (l1, uniqueness-weighted, CUSUM-filtered) configuration, export `backend/src/ml/model.json`.
 
 The feature order in `FEATURE_NAMES` is load-bearing: `ml/train_model.py`, `backend/src/ml/features.ts`, and `model.json.engines.*.feature_names` MUST be identical. A parity test (`backend/tests/python-parity.test.ts`) compares feature values bar-by-bar on 30 windows — drift must stay < 1e-3.
@@ -333,25 +333,37 @@ Where `finalRisk% = volScaleRisk% × min(p / threshold, 2.0)` (see § 5B.4). App
 ```
 Every 5 minutes:
 │
-├─ Step 1: handlePendingLimitOrders()
+├─ Step 1: step('pending_limits', handlePendingLimitOrders)
 │   └─ Per engine: check fill, market fallback after 3min, record slippage
 │
-├─ Step 2: manageOpenPositions()
-│   └─ Verify SL/TP orders still active by ID, detect exchange fills, handle timeout
+├─ Step 2: step('manage_positions', manageOpenPositions)
+│   └─ Per position (try-catch LONG and SHORT independently):
+│      verify SL/TP orders still active by ID, detect exchange fills, handle timeout
 │
-├─ Step 3: updateDailyIndicatorsIfNeeded()  (00:05 UTC window)
-│   └─ Cache daily_rsi, daily_adx, daily_bbw, daily_atr_p, daily_trend
+├─ Step 3: step('daily_indicators', updateDailyIndicatorsIfNeeded)  (00:05 UTC window)
+│   └─ filterClosedDailyCandles → cache daily_rsi, daily_adx, daily_bbw, daily_atr_p, daily_trend
 │
-├─ Step 4: evaluateLongEntry()  (4H candle close: hours 0,4,8,12,16,20 + min<5)
+├─ Step 4: step('eval_long', evaluateLongEntry)  (4H candle close)
 │   └─ Daily RSI>50? → fetch 4H candles → extract 29 features → ML predict
-│       → if p≥0.58 and !consumed → size with vol-scale × ML multiplier → limit entry
+│       → if p≥0.58 and !consumed → size (guarded) → atomic entry (insertTrade → placeLimitEntry → updateTrade)
 │
-├─ Step 5: evaluateShortEntry()  (2H candle close: even hours + min<5)
+├─ Step 5: step('eval_short', evaluateShortEntry)  (2H candle close)
 │   └─ Daily RSI<50? → fetch 2H candles → extract 29 features → ML predict
-│       → if p≥0.55 and !consumed → size with vol-scale × ML multiplier → limit entry
+│       → if p≥0.55 and !consumed → size (guarded) → atomic entry
 │
 └─ Log loop_completed → return
 ```
+
+**Error isolation**: `step(name, fn)` wraps each stage in a try-catch that logs `loop_step_failed` to event_log and continues. A failure in any step does NOT skip the remaining steps — a network blip in position verification still lets entry evaluations run on the same cycle. The `manageOpenPositions` helper further wraps each of LONG/SHORT checkPosition in its own try-catch.
+
+**Re-entrancy**: `isRunning` flag prevents concurrent invocations. If a loop takes longer than 5 minutes (slow DB / network spike), the next cron tick is a no-op.
+
+**Startup sequence** (runs ONCE, before the scheduler starts):
+1. `validateStartup()` — DB ping + exchange fetchTime (clock-drift ≤60s) + model version present
+2. `reconcileOrphans()` — clean up trades left half-committed by a prior crash
+3. `startScheduler()` — registers the cron
+
+If step 1 or 2 throw, the scheduler stays OFF and the API remains up for diagnostics (safer than trading with unknown state).
 
 ### Why 5 minutes?
 
