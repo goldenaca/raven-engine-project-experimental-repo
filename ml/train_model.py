@@ -377,7 +377,12 @@ def compute_engine_indicators(df: pd.DataFrame) -> dict[str, np.ndarray]:
     adx_v = adx_ind.adx().to_numpy()
     dip = adx_ind.adx_pos().to_numpy()
     din = adx_ind.adx_neg().to_numpy()
-    # Stochastic: `stoch()` returns the slowed %K (SMA(smooth_window) of raw %K)
+    # Stochastic: `ta.stoch()` returns RAW %K (no smoothing). The smooth_window=3
+    # parameter is consumed by `stoch_signal()` which produces %D = SMA(k, 3).
+    # Backend features.ts uses calcStochastic(...).k (raw) to match this — see
+    # backend/tests/python-parity.test.ts. Do NOT change to stoch_signal without
+    # also updating the TS side and retraining (this would invalidate existing
+    # model coefficients).
     stoch_ind = ta.momentum.StochasticOscillator(high_s, low_s, close_s, 14, 3)
     k = stoch_ind.stoch().to_numpy()
     vol_sma20 = ta.trend.SMAIndicator(vol_s, 20).sma_indicator().to_numpy()

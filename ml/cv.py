@@ -106,10 +106,18 @@ class PurgedKFold:
             train_mask &= ~overlaps_test
             # But keep the test fold excluded (already is)
 
-            # EMBARGO: drop samples in [test_hi, test_hi + embargo)
+            # EMBARGO (symmetric): drop samples in both [test_lo-embargo, test_lo)
+            # AND [test_hi, test_hi+embargo). AFML (Lopez de Prado, Ch. 7)
+            # recommends symmetric embargo to account for serial correlation
+            # that survives the label window on both sides of the test fold.
+            # The purge step handles label-horizon leakage, but features can
+            # still be serially correlated beyond the label window itself
+            # (e.g. volatility regimes that persist for days).
             if embargo > 0:
+                emb_lo = max(0, test_lo - embargo)
                 emb_hi = min(n, test_hi + embargo)
-                train_mask[test_hi:emb_hi] = False
+                train_mask[emb_lo:test_lo] = False    # pre-test embargo
+                train_mask[test_hi:emb_hi] = False    # post-test embargo
 
             train_idx = np.flatnonzero(train_mask)
             yield train_idx, test_idx

@@ -80,6 +80,11 @@ export const MIN_NOTIONAL_USDT = 10;
 export const ML_THRESHOLD_LONG = 0.58;
 export const ML_THRESHOLD_SHORT = 0.55;
 export const ML_MAX_RISK_MULTIPLIER = 2.0;
+// NaN feature tolerance. If >= this many features come out NaN (e.g. warmup not
+// ready, data gap, indicator divergence), hard-reject the trade. 1-2 NaN are
+// substituted with 0 (≈ feature mean post-scaling) and logged as a warning.
+// 29 features, 3-threshold = ~10% missing tolerance; tighten to 2 if live logs
+// show too many 'some NaN substituted' warnings on real candles.
 export const ML_MAX_NAN_FEATURES = 3;
 
 // ML feature-extraction periods (engine timeframe)
