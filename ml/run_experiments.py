@@ -334,13 +334,39 @@ def run_experiment(exp: Experiment, baseline_model_path: Path, exp_models: dict[
     return _flatten_summary(exp, summary, train_sec, sim_sec)
 
 
+def _cleanup_old_summaries(days: int = 7) -> None:
+    """Delete fullreport_*.json and summary_*.json older than `days` days.
+    Keeps ml/results/summaries from growing without bound across experiment runs.
+    """
+    cutoff = time.time() - days * 86400
+    removed = 0
+    total_bytes = 0
+    for d in [SUMMARIES_DIR, RESULTS_DIR / "validation" / "summaries"]:
+        if not d.exists():
+            continue
+        for f in d.glob("*.json"):
+            if f.stat().st_mtime < cutoff:
+                total_bytes += f.stat().st_size
+                f.unlink()
+                removed += 1
+    if removed > 0:
+        print(f"[cleanup] removed {removed} old summaries older than {days}d ({total_bytes / 1e6:.1f} MB freed)")
+    else:
+        print(f"[cleanup] no summaries older than {days}d to remove")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", type=str, default=None,
                         help="Comma-separated experiment IDs to run (default: all)")
     parser.add_argument("--all", action="store_true", help="Run all experiments")
     parser.add_argument("--list", action="store_true", help="List experiments and exit")
+    parser.add_argument("--cleanup-old-summaries", action="store_true",
+                        help="Before running, delete fullreport/summary JSONs older than 7 days")
     args = parser.parse_args()
+
+    if args.cleanup_old_summaries:
+        _cleanup_old_summaries(days=7)
 
     if args.list:
         print(f"{'id':<30} {'description'}")

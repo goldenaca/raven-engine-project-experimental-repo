@@ -55,3 +55,7 @@ ml/results/summaries/
 ml/results/validation/summaries/
 ml/results/*.log
 ml/models/experiments/model_*_boosters/
+
+# Backtest reports are regenerated every `python backtest/backtest.py` run.
+# They're not input to anything else — just diagnostic output.
+backtest/reports/*.json
