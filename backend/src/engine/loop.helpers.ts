@@ -69,6 +69,21 @@ export async function manageOpenPositions(): Promise<void> {
   }
 }
 
+/**
+ * Discard the in-progress daily candle. Binance returns the current
+ * still-forming daily bar as the last entry in /klines; using it would drift
+ * from the Python trainer which only uses closed bars. A daily candle closes
+ * at 00:00 UTC, so any candle whose timestamp is within the last 24h is
+ * still forming. Exported for testing (see tests/daily-cache-filter.test.ts).
+ */
+export function filterClosedDailyCandles<T extends { timestamp: number }>(
+  candles: readonly T[],
+  nowMs: number = Date.now(),
+): T[] {
+  const DAY_MS = 24 * 3_600_000;
+  return candles.filter((c) => nowMs - c.timestamp >= DAY_MS);
+}
+
 export async function updateDailyIndicatorsIfNeeded(): Promise<void> {
   const now = new Date();
   const isDailyWindow = now.getUTCHours() === 0 && now.getUTCMinutes() < CANDLE_CLOSE_WINDOW_MINUTES;
@@ -87,7 +102,19 @@ export async function updateDailyIndicatorsIfNeeded(): Promise<void> {
     log.info('Updating daily indicators (00:05 UTC window)');
   }
 
-  const dailyCandles = await fetchDailyCandles(DAILY_CANDLES_AMOUNT);
+  const rawDailyCandles = await fetchDailyCandles(DAILY_CANDLES_AMOUNT);
+
+  // Discard the in-progress daily candle (audit H3) — see filterClosedDailyCandles.
+  const dailyCandles = filterClosedDailyCandles(rawDailyCandles);
+  const minRequired = DAILY_ADX_PERIOD + 5;
+  if (dailyCandles.length < minRequired) {
+    log.error(
+      { total: rawDailyCandles.length, closed: dailyCandles.length, minRequired },
+      'Not enough closed daily candles to compute indicators',
+    );
+    return;
+  }
+
   const closes = dailyCandles.map((c) => c.close);
   const lastIdx = closes.length - 1;
   const lastClose = closes[lastIdx];
