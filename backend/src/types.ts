@@ -16,6 +16,7 @@ export interface Trade {
   entry_price: number;
   entry_time: string;
   entry_type: 'limit' | 'market';
+  entry_order_id: string | null;  // migration 006 — set after placeLimitEntry succeeds
   sl_price: number;
   tp_price: number;
   exit_price: number | null;
@@ -31,7 +32,9 @@ export interface Trade {
   position_size: number;
   risk_pct: number;
   vol_ratio: number;
-  status: 'pending' | 'open' | 'closed';
+  // 'failed' = entry never completed (order placement failed, orphan cleanup, etc.)
+  status: 'pending' | 'open' | 'closed' | 'failed';
+  failure_reason: string | null;  // migration 006 — reason when status='failed'
   regime: string;
   ema21: number | null;
   ema50: number | null;
@@ -50,6 +53,7 @@ export interface Trade {
 export type TradeInsert = Omit<Trade,
   'id' | 'created_at' | 'exit_price' | 'exit_time' | 'exit_reason' | 'exit_type' |
   'pnl_pct' | 'fee_entry' | 'fee_exit' | 'slippage_bps' | 'sl_order_id' | 'tp_order_id' |
+  'entry_order_id' | 'failure_reason' |
   'macd_value' | 'macd_signal_value' |
   'ml_probability' | 'ml_risk_multiplier' | 'ml_model_version' | 'ml_features'
 > & {
@@ -58,6 +62,8 @@ export type TradeInsert = Omit<Trade,
   slippage_bps?: number | null;
   sl_order_id?: string | null;
   tp_order_id?: string | null;
+  entry_order_id?: string | null;
+  failure_reason?: string | null;
   macd_value?: number | null;
   macd_signal_value?: number | null;
   ml_probability?: number | null;

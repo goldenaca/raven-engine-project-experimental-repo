@@ -1,4 +1,4 @@
-import { insertTrade } from '../db/trades';
+import { insertTrade, updateTrade } from '../db/trades';
 import { logEvent } from '../db/events';
 import { fetchAndBuildCandles } from '../candles/fetcher';
 import { calcEMA, calcATR, calcSMA } from '../indicators/calculator';
@@ -126,9 +126,8 @@ export const ShortEngine = {
       capital: capital.toFixed(2),
     }, 'SHORT: placing limit entry');
 
-    await placeLimitEntry('sell', size, entry, 'short');
-
-    await insertTrade({
+    // Atomic order placement (audit C4) — see long-engine.ts for the reasoning.
+    const trade = await insertTrade({
       engine: 'short_2h',
       side: 'short',
       entry_price: entry,
@@ -151,24 +150,41 @@ export const ShortEngine = {
       ml_features: features,
     });
 
-    await setConsumed('short', true);
-    await setFlag('ml_last_accepted_short', true);
+    try {
+      const { orderId } = await placeLimitEntry('sell', size, entry, 'short');
+      await updateTrade(trade.id, { entry_order_id: orderId });
 
-    await logEvent('ml_accepted', 'short_2h', {
-      probability: decision.probability,
-      riskMultiplier: decision.riskMultiplier,
-      baseRisk,
-      finalRisk,
-      volRatio,
-      entry,
-      sl,
-      tp,
-    });
+      await setConsumed('short', true);
+      await setFlag('ml_last_accepted_short', true);
 
-    await notify(
-      `SHORT limit @ $${entry.toFixed(0)} | SL $${sl.toFixed(0)} | TP $${tp.toFixed(0)} | ML p=${decision.probability.toFixed(3)} | Risk ${(finalRisk * 100).toFixed(1)}%`,
-    );
+      await logEvent('ml_accepted', 'short_2h', {
+        tradeId: trade.id,
+        orderId,
+        probability: decision.probability,
+        riskMultiplier: decision.riskMultiplier,
+        baseRisk,
+        finalRisk,
+        volRatio,
+        entry,
+        sl,
+        tp,
+      });
 
-    log.info('SHORT entry placed successfully');
+      await notify(
+        `SHORT limit @ $${entry.toFixed(0)} | SL $${sl.toFixed(0)} | TP $${tp.toFixed(0)} | ML p=${decision.probability.toFixed(3)} | Risk ${(finalRisk * 100).toFixed(1)}%`,
+      );
+
+      log.info({ tradeId: trade.id, orderId }, 'SHORT entry placed successfully');
+    } catch (err) {
+      const errMsg = (err as Error).message;
+      log.error({ tradeId: trade.id, error: errMsg }, 'SHORT entry failed — marking trade as failed');
+      await updateTrade(trade.id, {
+        status: 'failed',
+        failure_reason: `entry_placement_failed: ${errMsg}`.slice(0, 500),
+      }).catch((dbErr) => {
+        log.fatal({ tradeId: trade.id, dbErr: (dbErr as Error).message }, 'DOUBLE FAILURE: could not mark trade as failed');
+      });
+      throw err;
+    }
   },
 };

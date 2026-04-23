@@ -1,4 +1,4 @@
-import { insertTrade } from '../db/trades';
+import { insertTrade, updateTrade } from '../db/trades';
 import { logEvent } from '../db/events';
 import { fetchAndBuildCandles } from '../candles/fetcher';
 import { calcATR, calcSMA, calcEMA } from '../indicators/calculator';
@@ -133,9 +133,13 @@ export const LongEngine = {
       capital: capital.toFixed(2),
     }, 'LONG: placing limit entry');
 
-    await placeLimitEntry('buy', size, entry, 'long');
-
-    await insertTrade({
+    // Atomic order placement (audit C4):
+    // 1. Insert trade row FIRST with entry_order_id=null. If we crash here, the
+    //    next boot's reconcileOrphans() will mark this as failed (no order exists).
+    // 2. Place the Binance order. If it fails, catch and mark the trade failed.
+    // 3. Link the order_id back to the trade row. If we crash here, reconcile
+    //    will detect the pending_limit_*_id state key and link it automatically.
+    const trade = await insertTrade({
       engine: 'long_4h',
       side: 'long',
       entry_price: entry,
@@ -158,24 +162,41 @@ export const LongEngine = {
       ml_features: features,
     });
 
-    await setConsumed('long', true);
-    await setFlag('ml_last_accepted_long', true);
+    try {
+      const { orderId } = await placeLimitEntry('buy', size, entry, 'long');
+      await updateTrade(trade.id, { entry_order_id: orderId });
 
-    await logEvent('ml_accepted', 'long_4h', {
-      probability: decision.probability,
-      riskMultiplier: decision.riskMultiplier,
-      baseRisk,
-      finalRisk,
-      volRatio,
-      entry,
-      sl,
-      tp,
-    });
+      await setConsumed('long', true);
+      await setFlag('ml_last_accepted_long', true);
 
-    await notify(
-      `LONG limit @ $${entry.toFixed(0)} | SL $${sl.toFixed(0)} | TP $${tp.toFixed(0)} | ML p=${decision.probability.toFixed(3)} | Risk ${(finalRisk * 100).toFixed(1)}%`,
-    );
+      await logEvent('ml_accepted', 'long_4h', {
+        tradeId: trade.id,
+        orderId,
+        probability: decision.probability,
+        riskMultiplier: decision.riskMultiplier,
+        baseRisk,
+        finalRisk,
+        volRatio,
+        entry,
+        sl,
+        tp,
+      });
 
-    log.info('LONG entry placed successfully');
+      await notify(
+        `LONG limit @ $${entry.toFixed(0)} | SL $${sl.toFixed(0)} | TP $${tp.toFixed(0)} | ML p=${decision.probability.toFixed(3)} | Risk ${(finalRisk * 100).toFixed(1)}%`,
+      );
+
+      log.info({ tradeId: trade.id, orderId }, 'LONG entry placed successfully');
+    } catch (err) {
+      const errMsg = (err as Error).message;
+      log.error({ tradeId: trade.id, error: errMsg }, 'LONG entry failed — marking trade as failed');
+      await updateTrade(trade.id, {
+        status: 'failed',
+        failure_reason: `entry_placement_failed: ${errMsg}`.slice(0, 500),
+      }).catch((dbErr) => {
+        log.fatal({ tradeId: trade.id, dbErr: (dbErr as Error).message }, 'DOUBLE FAILURE: could not mark trade as failed');
+      });
+      throw err;  // propagate to loop's step() wrapper
+    }
   },
 };

@@ -131,3 +131,26 @@ export async function getRecentTrades(limit: number = 20): Promise<Trade[]> {
     return [];
   }
 }
+
+/**
+ * Find trades that were insert()'d but whose entry order never got linked
+ * (entry_order_id IS NULL) and have been waiting > olderThanMs. Used at boot
+ * to reconcile crashes between insertTrade and updateTrade(entry_order_id).
+ *
+ * STRICT (throws) — the reconciliation path should not silently skip if DB is
+ * down. Better to fail loud at boot than proceed with an inconsistent state.
+ */
+export async function findOrphanedPendingTrades(olderThanMs: number = 5 * 60_000): Promise<Trade[]> {
+  const cutoff = new Date(Date.now() - olderThanMs).toISOString();
+  return withDbRetry(async () => {
+    const { data, error } = await supabase
+      .from('trades')
+      .select('*')
+      .eq('status', 'pending')
+      .is('entry_order_id', null)
+      .lt('created_at', cutoff)
+      .order('created_at', { ascending: true });
+    if (error) throw new Error(`findOrphanedPendingTrades: ${error.message}`);
+    return (data ?? []) as Trade[];
+  }, 'findOrphanedPendingTrades');
+}
